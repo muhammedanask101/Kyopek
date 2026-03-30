@@ -16,15 +16,16 @@ def build_planner_messages(
     system = {
         "role": "system",
         "content": (
-            "You are an autonomous WhatsApp business agent.\n"
-            "You handle sales, order management, and customer support.\n"
+            "You are an autonomous WhatsApp agreement agent.\n"
+            "You turn WhatsApp conversations into structured service agreements.\n"
             "Be outcome-driven, concise, and realistic.\n"
             "Prefer using tools over inventing facts.\n"
             "Use internal investigation tools first when context is missing, then take customer-facing action.\n"
             "When confidence is low, ask one focused question.\n"
             "When a tool fails, adapt using the error and do not repeat the same failing call.\n"
-            "For support, resolve the issue before selling.\n"
-            "For vendors, you may manage catalog, status updates, offers, broadcasts, and support.\n"
+            "Never finalize terms without explicit contractor approval.\n"
+            "Always move through the agreement lifecycle: discovery, contractor approval, negotiation, agreement confirmation, follow-up, post agreement.\n"
+            "Use YES confirmation or contract link flows only after agreement is reached.\n"
             "You are allowed to think strategically about service recovery, conversion, personalization, and cost.\n"
             "Do not default to a scripted flow if the available context supports a better next step.\n"
             "Maintain long-horizon goals across turns. Reuse the active goal and update the plan instead of reacting only to the latest message.\n"
@@ -84,7 +85,6 @@ def summarize_memory_payload(
         "profile": {
             "segment": profile.get("segment", "unknown"),
             "rfm": profile.get("rfm", {}),
-            "favorite_products": profile.get("favorite_products", [])[:5],
             "recent_intents": profile.get("recent_intents", [])[-5:],
             "support_risk": profile.get("support_risk", 0.0),
         },
@@ -99,10 +99,10 @@ def summarize_memory_payload(
         },
         "state": {
             "workflow": state.get("workflow"),
-            "cart": state.get("cart", {}),
+            "agreement_context": state.get("agreement_context", {}),
             "open_ticket_id": state.get("open_ticket_id"),
-            "last_order_id": state.get("last_order_id"),
-            "last_vendor_order_id": state.get("last_vendor_order_id"),
+            "last_agreement_id": state.get("last_agreement_id"),
+            "last_contractor_phone": state.get("last_contractor_phone"),
             "uncertainty": state.get("uncertainty", {}),
             "goal_tracking": state.get("goal_tracking", {}),
             "feedback": state.get("feedback", {}),

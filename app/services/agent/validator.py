@@ -1,6 +1,35 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
+
+from pydantic import BaseModel, Field
+
+
+class AgreementTermsPayload(BaseModel):
+    scope_of_work: str = Field(default="")
+    price: float = Field(default=0, ge=0)
+    timeline: str = Field(default="")
+    milestones: List[Dict[str, Any]] = Field(default_factory=list)
+    materials: List[str] = Field(default_factory=list)
+    conditions: List[str] = Field(default_factory=list)
+
+
+class AgreementDraftPayload(BaseModel):
+    client_phone: str = Field(default="")
+    contractor_phone: str = Field(default="")
+    terms: AgreementTermsPayload = Field(default_factory=AgreementTermsPayload)
+
+
+class AgreementUpdatePayload(BaseModel):
+    agreement_id: str = Field(default="")
+    terms: AgreementTermsPayload = Field(default_factory=AgreementTermsPayload)
+
+
+class NegotiationEventPayload(BaseModel):
+    agreement_id: str = Field(default="")
+    message: str = Field(default="")
+    structured_changes: Dict[str, Any] = Field(default_factory=dict)
+    sender: str = Field(default="")
 
 
 def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
@@ -10,59 +39,48 @@ def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
         return True, ""
     if action in {
         "inspect_customer_context",
-        "inspect_order_context",
         "inspect_support_context",
         "inspect_business_context",
         "inspect_memory_context",
-        "repair_order_context",
-        "checkout_order",
-        "search_catalog",
-        "get_product_details",
-        "get_order_status",
-        "create_support_ticket",
-        "resolve_support_ticket",
-        "recommend_products",
-        "manage_product",
-        "update_business_profile",
-        "create_offer",
-        "create_promotion",
-        "create_event",
-        "send_broadcast",
-        "summarize_business",
-        "summarize_sales",
-        "get_top_products",
-        "get_business_health_metrics",
-        "list_orders",
     }:
         return True, ""
-    if action == "filter_orders":
-        return isinstance(args.get("status", ""), str), "filter_orders.status must be a string"
-    if action == "manage_cart":
-        operation = str(args.get("operation") or "").strip().lower()
-        if operation and operation not in {"add", "remove", "set", "view", "clear"}:
-            return False, "manage_cart.operation is invalid"
-        items = args.get("items")
-        if items is not None and not isinstance(items, list):
-            return False, "manage_cart.items must be a list"
-        for item in items or []:
-            if not isinstance(item, dict):
-                return False, "manage_cart.items entries must be objects"
-            if not str(item.get("product_name") or item.get("name") or "").strip():
-                return False, "manage_cart item requires product_name"
+    if action == "create_agreement_draft":
+        payload = AgreementDraftPayload(**args)
+        if not payload.client_phone or not payload.contractor_phone:
+            return False, "create_agreement_draft requires client_phone and contractor_phone"
+        if not payload.terms.scope_of_work or not payload.terms.timeline:
+            return False, "create_agreement_draft requires scope_of_work and timeline"
         return True, ""
-    if action == "collect_address":
-        if "address" in args and not isinstance(args.get("address"), str):
-            return False, "collect_address.address must be a string"
+    if action == "send_to_contractor_for_approval":
+        if not str(args.get("agreement_id") or "").strip():
+            return False, "send_to_contractor_for_approval.agreement_id is required"
         return True, ""
-    if action in {"vendor_update_order_status", "update_order_status"}:
-        status = str(args.get("status") or "").strip().lower()
-        if status not in {"accepted", "rejected", "out_for_delivery", "delivered"}:
-            return False, "Unsupported vendor status"
+    if action == "update_agreement_terms":
+        payload = AgreementUpdatePayload(**args)
+        if not payload.agreement_id:
+            return False, "update_agreement_terms.agreement_id is required"
+        if not payload.terms.scope_of_work or not payload.terms.timeline:
+            return False, "update_agreement_terms requires scope_of_work and timeline"
         return True, ""
-    if action == "bulk_update_orders":
-        if not isinstance(args.get("criteria") or {}, dict):
-            return False, "bulk_update_orders.criteria must be an object"
-        if not isinstance(args.get("action") or {}, dict):
-            return False, "bulk_update_orders.action must be an object"
+    if action == "record_negotiation_event":
+        payload = NegotiationEventPayload(**args)
+        if not payload.agreement_id or not payload.message:
+            return False, "record_negotiation_event requires agreement_id and message"
+        if payload.sender not in {"client", "contractor", "agent"}:
+            return False, "record_negotiation_event.sender is invalid"
+        return True, ""
+    if action == "confirm_agreement":
+        if not str(args.get("agreement_id") or "").strip():
+            return False, "confirm_agreement.agreement_id is required"
+        if str(args.get("mode") or "proof").strip() not in {"proof", "contract"}:
+            return False, "confirm_agreement.mode is invalid"
+        return True, ""
+    if action == "generate_contract_link":
+        if not str(args.get("agreement_id") or "").strip():
+            return False, "generate_contract_link.agreement_id is required"
+        return True, ""
+    if action == "schedule_followup":
+        if not str(args.get("agreement_id") or "").strip():
+            return False, "schedule_followup.agreement_id is required"
         return True, ""
     return False, f"Unknown action: {action}"

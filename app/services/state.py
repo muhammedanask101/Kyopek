@@ -7,7 +7,7 @@ from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection, utc_now
 
 DEFAULT_RUNTIME_STATE: Dict[str, Any] = {
     "workflow": {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""},
-    "cart": {"items": [], "address": "", "updated_at": None},
+    "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "terms": {}, "updated_at": None},
     "goal": {"goal_type": "", "goal_text": "", "status": "idle", "current_plan": [], "completed_steps": [], "progress_score": 0.0, "last_updated_at": None},
     "pending_actions": [],
 }
@@ -17,7 +17,7 @@ def normalize_runtime_state(document: Dict[str, Any] | None) -> Dict[str, Any]:
     raw_state = dict((document or {}).get("runtime_state") or {})
     state = {
         "workflow": dict(DEFAULT_RUNTIME_STATE["workflow"]),
-        "cart": dict(DEFAULT_RUNTIME_STATE["cart"]),
+        "agreement_context": dict(DEFAULT_RUNTIME_STATE["agreement_context"]),
         "goal": dict(DEFAULT_RUNTIME_STATE["goal"]),
         "pending_actions": list(DEFAULT_RUNTIME_STATE["pending_actions"]),
     }
@@ -30,7 +30,7 @@ def normalize_runtime_state(document: Dict[str, Any] | None) -> Dict[str, Any]:
     if not raw_state:
         if document:
             state["workflow"].update(document.get("workflow") or {})
-            state["cart"].update(document.get("cart") or {})
+            state["agreement_context"].update(document.get("agreement_context") or {})
             state["goal"].update(document.get("goal_tracking") or {})
     return state
 
@@ -45,11 +45,11 @@ def get_conversation_state(phone: str, business_id: str = DEFAULT_BUSINESS_ID) -
             "pendingAction": None,
             "lastLanguage": "english",
             "workflow": runtime_state["workflow"],
-            "cart": runtime_state["cart"],
+            "agreement_context": runtime_state["agreement_context"],
             "intent_history": [],
             "uncertainty": {},
-            "last_order_id": "",
-            "last_vendor_order_id": "",
+            "last_agreement_id": "",
+            "last_contractor_phone": "",
             "open_ticket_id": "",
             "goal_tracking": runtime_state["goal"],
             "feedback": {"sentiment": "neutral", "score": 0.0},
@@ -63,12 +63,12 @@ def get_conversation_state(phone: str, business_id: str = DEFAULT_BUSINESS_ID) -
         "lastLanguage": document.get("last_language") or "english",
         "lastMessage": document.get("last_message"),
         "workflow": runtime_state["workflow"],
-        "cart": runtime_state["cart"],
+        "agreement_context": runtime_state["agreement_context"],
         "customer_summary": document.get("customer_summary", ""),
         "intent_history": document.get("intent_history", []),
         "uncertainty": document.get("uncertainty", {}),
-        "last_order_id": document.get("last_order_id", ""),
-        "last_vendor_order_id": document.get("last_vendor_order_id", ""),
+        "last_agreement_id": document.get("last_agreement_id", ""),
+        "last_contractor_phone": document.get("last_contractor_phone", ""),
         "open_ticket_id": document.get("open_ticket_id", ""),
         "goal_tracking": runtime_state["goal"],
         "feedback": document.get("feedback") or {"sentiment": "neutral", "score": 0.0},

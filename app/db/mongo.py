@@ -111,8 +111,6 @@ def ensure_seed_data(database: Database) -> None:
         upsert=True,
     )
 
-    _seed_legacy_products(database, now)
-
     businesses.create_index("business_id", unique=True)
     businesses.create_index("slug", unique=True)
     businesses.create_index("vendor_phone", unique=True, sparse=True)
@@ -120,12 +118,12 @@ def ensure_seed_data(database: Database) -> None:
 
     _drop_legacy_indexes(database)
 
-    database["products"].create_index([("business_id", 1), ("name", 1)], unique=True)
-    database["products"].create_index([("business_id", 1), ("category", 1)])
-    database["products"].create_index([("business_id", 1), ("tags", 1)])
-    database["orders"].create_index("order_id", unique=True)
-    database["orders"].create_index([("business_id", 1), ("customer_phone", 1)])
-    database["orders"].create_index([("business_id", 1), ("created_at", -1)])
+    database["agreements"].create_index([("business_id", 1), ("agreement_id", 1)], unique=True)
+    database["agreements"].create_index([("business_id", 1), ("client_phone", 1), ("updated_at", -1)])
+    database["agreements"].create_index([("business_id", 1), ("contractor_phone", 1), ("updated_at", -1)])
+    database["agreement_versions"].create_index([("agreement_id", 1), ("version_number", 1)], unique=True)
+    database["negotiation_events"].create_index([("agreement_id", 1), ("timestamp", -1)])
+    database["negotiation_events"].create_index("event_hash", unique=True)
     database["conversation_state"].create_index([("business_id", 1), ("phone", 1)], unique=True)
     database["chat_history"].create_index([("business_id", 1), ("phone", 1), ("created_at", -1)])
     database["conversation_summaries"].create_index([("business_id", 1), ("phone", 1)], unique=True)
@@ -145,7 +143,7 @@ def ensure_seed_data(database: Database) -> None:
     database["message_dispatch"].create_index([("business_id", 1), ("status", 1), ("next_attempt_at", 1)])
     database["webhook_dedupe"].create_index("key", unique=True)
     database["webhook_dedupe"].create_index("created_at", expireAfterSeconds=60 * 60)
-    database["vendor_notification_queue"].create_index([("business_id", 1), ("order_id", 1)], unique=True)
+    database["vendor_notification_queue"].create_index([("business_id", 1), ("target_phone", 1), ("notification_type", 1)], sparse=True)
     database["promotions"].create_index([("business_id", 1), ("promotion_id", 1)], unique=True)
     database["events"].create_index([("business_id", 1), ("event_id", 1)], unique=True)
     database["support_tickets"].create_index([("business_id", 1), ("ticket_id", 1)], unique=True)
@@ -155,123 +153,8 @@ def ensure_seed_data(database: Database) -> None:
     _SEEDED = True
 
 
-def _seed_legacy_products(database: Database, now: datetime) -> None:
-    products = database["products"]
-    if products.count_documents({"business_id": DEFAULT_BUSINESS_ID}, limit=1) > 0:
-        return
-
-    legacy_products = list(products.find({"business_id": {"$exists": False}}).limit(1))
-    if legacy_products:
-        products.update_many(
-            {"business_id": {"$exists": False}},
-            {"$set": {"business_id": DEFAULT_BUSINESS_ID, "updated_at": now}},
-        )
-        return
-
-    seed_products = [
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "coffee",
-            "display_name": "Coffee",
-            "price": 80.0,
-            "unit": "cup",
-            "category": "drink",
-            "description": "Freshly brewed hot coffee.",
-            "tags": ["coffee", "hot", "beverage"],
-            "attributes": {"serving": "hot"},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "tea",
-            "display_name": "Tea",
-            "price": 20.0,
-            "unit": "cup",
-            "category": "drink",
-            "description": "Strong local tea.",
-            "tags": ["tea", "hot", "beverage"],
-            "attributes": {"serving": "hot"},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "juice",
-            "display_name": "Juice",
-            "price": 60.0,
-            "unit": "glass",
-            "category": "drink",
-            "description": "Refreshing fruit juice.",
-            "tags": ["juice", "cold", "beverage"],
-            "attributes": {"serving": "cold"},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "coke",
-            "display_name": "Coke",
-            "price": 45.0,
-            "unit": "bottle",
-            "category": "drink",
-            "description": "Chilled soft drink.",
-            "tags": ["soft drink", "cold", "bottle"],
-            "attributes": {"serving": "cold"},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "sandwich",
-            "display_name": "Sandwich",
-            "price": 120.0,
-            "unit": "piece",
-            "category": "snack",
-            "description": "Freshly prepared sandwich.",
-            "tags": ["snack", "bread"],
-            "attributes": {},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-        {
-            "business_id": DEFAULT_BUSINESS_ID,
-            "name": "banana chips",
-            "display_name": "Banana Chips",
-            "price": 140.0,
-            "unit": "pack",
-            "category": "snack",
-            "description": "Crispy banana chips.",
-            "tags": ["snack", "chips", "banana"],
-            "attributes": {},
-            "active": True,
-            "offer_price": None,
-            "offer_until": None,
-            "created_at": now,
-            "updated_at": now,
-        },
-    ]
-    products.insert_many(seed_products)
-
-
 def _drop_legacy_indexes(database: Database) -> None:
     _drop_index_if_exists(database["conversation_state"], "phone_1")
-    _drop_index_if_exists(database["products"], "name_1")
     _drop_index_if_exists(database["vendor_notification_queue"], "order_id_1")
     _drop_index_if_exists(database["promotions"], "promotion_id_1")
     _drop_index_if_exists(database["events"], "event_id_1")

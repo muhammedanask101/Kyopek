@@ -78,10 +78,12 @@ def infer_feedback_signal(message: str) -> Dict[str, Any]:
 def _next_hint(observation: ToolObservation, state: Dict[str, Any]) -> str:
     if not observation.ok:
         return "recover_or_clarify"
-    if observation.tool == "manage_cart" and not (state.get("cart") or {}).get("address"):
-        return "collect_address"
-    if observation.tool == "collect_address":
-        return "checkout_order"
+    if observation.tool == "create_agreement_draft":
+        return "send_to_contractor_for_approval"
+    if observation.tool in {"send_to_contractor_for_approval", "record_negotiation_event"}:
+        return "wait_for_contractor"
+    if observation.tool == "confirm_agreement":
+        return "post_agreement"
     if observation.tool in {"create_support_ticket", "resolve_support_ticket"}:
         return "support_followthrough"
     return "continue"

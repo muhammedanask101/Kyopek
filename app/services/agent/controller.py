@@ -48,13 +48,13 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     learning_profile = get_learning_profile(user["phone"], business_id)
     pre_analysis = analyze_message(message, user=user, state=state, learning_profile=learning_profile)
     pre_tier = select_cost_tier(pre_analysis, state, user)
-    if pre_tier == "cheap" and pre_analysis.get("intent") in {"general", "browse"} and not (state.get("goal_tracking") or {}).get("current_plan"):
+    if pre_tier == "cheap" and pre_analysis.get("intent") in {"general", "followup"} and not (state.get("goal_tracking") or {}).get("current_plan"):
         memory_payload = {
             "history": [],
             "summary": {},
             "profile": {"segment": profile.get("segment", "new")},
             "learning": {},
-            "state": {"workflow": state.get("workflow", {}), "cart": state.get("cart", {})},
+            "state": {"workflow": state.get("workflow", {}), "agreement_context": state.get("agreement_context", {})},
             "recent_events": [],
             "business": {},
             "semantic_context": [],
@@ -86,9 +86,9 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     updated_state = dict(result.updated_state)
     updated_state["lastLanguage"] = style
     updated_state["lastMessage"] = message
-    if pre_analysis.get("explicit_cancel") and (state.get("workflow") or {}).get("name") == "order_checkout":
+    if pre_analysis.get("explicit_cancel") and (state.get("workflow") or {}).get("name") == "agreement_lifecycle":
         updated_state["workflow"] = {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""}
-        updated_state["cart"] = {"items": [], "address": "", "updated_at": updated_state.get("cart", {}).get("updated_at")}
+        updated_state["agreement_context"] = {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "terms": {}, "updated_at": updated_state.get("agreement_context", {}).get("updated_at")}
         updated_state["goal_tracking"] = {
             **(updated_state.get("goal_tracking") or {}),
             "status": "cancelled",
@@ -115,7 +115,7 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
         inferred_intent=result.intent,
         tool_name=result.tool_trace[-1].tool if result.tool_trace else "",
         tool_ok=result.tool_trace[-1].ok if result.tool_trace else None,
-        products=result.tool_trace[-1].data.get("products", []) if result.tool_trace else [],
+        products=[],
         vendor_status=result.tool_trace[-1].data.get("status", "") if result.tool_trace else "",
     )
     record_feedback_signal(user["phone"], business_id, sentiment=feedback["sentiment"], score=float(feedback["score"]))
@@ -137,8 +137,8 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
         metrics=result.metrics,
         goal_tracking=updated_state.get("goal_tracking", {}),
     )
-    if result.intent == "checkout" and updated_state.get("last_order_id"):
-        record_metric(business_id, metric="order_completion", dimensions={"phone": user["phone"]})
+    if updated_state.get("last_agreement_id") and (updated_state.get("workflow") or {}).get("stage") == "post_agreement":
+        record_metric(business_id, metric="agreement_completion", dimensions={"phone": user["phone"]})
     if result.intent == "support":
         record_metric(business_id, metric="support_handled", dimensions={"phone": user["phone"]})
     log_agent_trace(

@@ -2,23 +2,19 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Any, Dict
 
-from app.db.mongo import get_collection, parse_datetime, utc_now
+from app.db.mongo import get_collection, utc_now
 from app.services.agent.learning import record_event
 from app.services.agent.metrics import record_metric
-from app.services.intelligence.recommendations import recommend_products
 from app.services.llm import call_llm
 from app.services.vendor import get_business_profile, list_businesses, retry_failed_notifications, send_whatsapp_message_async
 
 
 AUTOMATION_ACTIONS = {
-    "cart_abandoned": "follow-up message",
-    "order_delivered": "reorder reminder",
+    "agreement_followup": "follow-up message",
     "customer_inactive": "follow-up message",
-    "frequent_buyer": "upsell recommendation",
-    "failed_checkout": "support recovery",
 }
 
 
@@ -64,21 +60,13 @@ def detect_automation_events() -> None:
         business_id = str((business or {}).get("business_id") or "")
         if not business_id:
             continue
-        _detect_cart_abandoned(business_id)
         _detect_customer_inactive(business_id)
-        _detect_frequent_buyer(business_id)
-        _detect_order_delivered(business_id)
-        _detect_failed_checkout(business_id)
+        _detect_pending_agreement_followups(business_id)
 
 
 def process_automation_events() -> None:
     now = utc_now()
-    rows = list(
-        get_collection("automation_events")
-        .find({"status": "pending", "scheduled_at": {"$lte": now}})
-        .sort("score", -1)
-        .limit(50)
-    )
+    rows = list(get_collection("automation_events").find({"status": "pending", "scheduled_at": {"$lte": now}}).sort("score", -1).limit(50))
     for row in rows:
         business_id = str(row.get("business_id") or "")
         phone = str(row.get("phone") or "")
@@ -104,26 +92,8 @@ def process_automation_events() -> None:
             )
         )
         status = "sent" if result.get("success") else ("template_required" if result.get("template_required") else "failed")
-        get_collection("automation_events").update_one(
-            {"_id": row["_id"]},
-            {
-                "$set": {
-                    "status": status,
-                    "message": message,
-                    "sent_result": result,
-                    "updated_at": utc_now(),
-                }
-            },
-        )
-        get_collection("automation_log").insert_one(
-            {
-                "business_id": business_id,
-                "phone": phone,
-                "message": message,
-                "kind": trigger,
-                "created_at": utc_now(),
-            }
-        )
+        get_collection("automation_events").update_one({"_id": row["_id"]}, {"$set": {"status": status, "message": message, "sent_result": result, "updated_at": utc_now()}})
+        get_collection("automation_log").insert_one({"business_id": business_id, "phone": phone, "message": message, "kind": trigger, "created_at": utc_now()})
         record_event(trigger, business_id=business_id, phone=phone, payload={"message": message, "score": row.get("score", 0.0)})
         record_metric(business_id, metric="automation_sent", dimensions={"kind": trigger, "phone": phone, "status": status})
 
@@ -137,17 +107,19 @@ def process_automation_feedback() -> None:
         trigger = str(row.get("trigger") or "")
         if not business_id:
             continue
-        converted = get_collection("orders").count_documents({"business_id": business_id, "customer_phone": phone, "created_at": {"$gte": row.get("updated_at")}}, limit=1) > 0
+        converted = get_collection("agreements").count_documents(
+            {
+                "business_id": business_id,
+                "client_phone": phone,
+                "status": {"$in": ["agreed", "contract_sent", "signed"]},
+                "updated_at": {"$gte": row.get("updated_at")},
+            },
+            limit=1,
+        ) > 0
         get_collection("automation_runs").update_one(
             {"business_id": business_id, "source_event_id": row.get("_id")},
             {
-                "$set": {
-                    "business_id": business_id,
-                    "phone": phone,
-                    "kind": trigger,
-                    "converted": converted,
-                    "updated_at": utc_now(),
-                },
+                "$set": {"business_id": business_id, "phone": phone, "kind": trigger, "converted": converted, "updated_at": utc_now()},
                 "$setOnInsert": {"created_at": utc_now(), "payload": row.get("payload", {}), "score": row.get("score", 0.0)},
             },
             upsert=True,
@@ -165,27 +137,6 @@ def process_notification_retries() -> None:
             record_metric(business_id, metric="automation_retry_success", amount=float(retried), dimensions={"kind": "vendor_notification"})
 
 
-def _detect_cart_abandoned(business_id: str) -> None:
-    cutoff = utc_now() - timedelta(hours=2)
-    rows = list(
-        get_collection("conversation_state").find(
-            {
-                "business_id": business_id,
-                "role": "customer",
-                "cart.items.0": {"$exists": True},
-                "updated_at": {"$lte": cutoff},
-            }
-        )
-    )
-    for row in rows:
-        phone = str(row.get("phone") or "")
-        has_order = get_collection("orders").count_documents({"business_id": business_id, "customer_phone": phone, "updated_at": {"$gte": cutoff}}, limit=1) > 0
-        if has_order:
-            continue
-        score = min(1.0, 0.4 + 0.15 * len((row.get("cart") or {}).get("items", [])))
-        _queue_automation_event(business_id, phone, "cart_abandoned", {"cart": row.get("cart", {})}, score=score)
-
-
 def _detect_customer_inactive(business_id: str) -> None:
     cutoff = utc_now() - timedelta(days=5)
     rows = list(get_collection("customer_profiles").find({"business_id": business_id, "last_active_at": {"$lte": cutoff}}))
@@ -194,41 +145,17 @@ def _detect_customer_inactive(business_id: str) -> None:
         _queue_automation_event(business_id, str(row.get("phone") or ""), "customer_inactive", {"segment": row.get("segment", "unknown")}, score=score)
 
 
-def _detect_frequent_buyer(business_id: str) -> None:
-    rows = list(get_collection("customer_profiles").find({"business_id": business_id}))
+def _detect_pending_agreement_followups(business_id: str) -> None:
+    cutoff = utc_now() - timedelta(hours=6)
+    rows = list(get_collection("agreements").find({"business_id": business_id, "status": {"$in": ["draft", "pending_contractor", "negotiation", "agreed"]}, "updated_at": {"$lte": cutoff}}))
     for row in rows:
-        orders_count = int((row.get("rfm") or {}).get("order_count", 0))
-        if orders_count < 3:
-            continue
-        score = min(1.0, 0.55 + orders_count * 0.05)
-        _queue_automation_event(business_id, str(row.get("phone") or ""), "frequent_buyer", {"order_count": orders_count}, score=score)
-
-
-def _detect_order_delivered(business_id: str) -> None:
-    cutoff = utc_now() - timedelta(days=3)
-    rows = list(get_collection("orders").find({"business_id": business_id, "status": "delivered", "updated_at": {"$gte": cutoff}}))
-    for row in rows:
-        score = min(1.0, 0.5 + float(row.get("total", 0.0)) / 2000.0)
-        _queue_automation_event(business_id, str(row.get("customer_phone") or ""), "order_delivered", {"order_id": row.get("order_id"), "total": row.get("total", 0.0)}, score=score)
-
-
-def _detect_failed_checkout(business_id: str) -> None:
-    cutoff = utc_now() - timedelta(hours=12)
-    rows = list(
-        get_collection("interaction_events").find(
-            {
-                "business_id": business_id,
-                "kind": "incoming_message",
-                "created_at": {"$gte": cutoff},
-            }
+        _queue_automation_event(
+            business_id,
+            str(row.get("client_phone") or ""),
+            "agreement_followup",
+            {"agreement_id": row.get("agreement_id"), "status": row.get("status")},
+            score=0.72,
         )
-    )
-    for row in rows:
-        payload = row.get("payload") or {}
-        message = str(payload.get("message") or "").lower()
-        if "payment failed" not in message and "checkout failed" not in message:
-            continue
-        _queue_automation_event(business_id, str(row.get("phone") or ""), "failed_checkout", {"message": payload.get("message", "")}, score=0.78)
 
 
 def _queue_automation_event(business_id: str, phone: str, trigger: str, payload: Dict[str, Any], *, score: float) -> None:
@@ -260,24 +187,20 @@ def _queue_automation_event(business_id: str, phone: str, trigger: str, payload:
 
 def _generate_automation_message(event: Dict[str, Any]) -> str:
     business_id = str(event.get("business_id") or "")
-    phone = str(event.get("phone") or "")
     trigger = str(event.get("trigger") or "")
     payload = dict(event.get("payload") or {})
-    recommendations = recommend_products(phone, business_id, query=trigger)
-    top_products = [row.get("display_name") for row in recommendations[:3] if row.get("display_name")]
     profile = get_business_profile(business_id)
     prompt_payload = {
         "business_name": profile.get("name", "the business"),
         "trigger": trigger,
         "action": event.get("action"),
         "payload": payload,
-        "recommended_products": top_products,
-        "instructions": "Write a concise WhatsApp commerce message. Be helpful, commercial, and natural. Do not mention internal systems. Do not fabricate discounts.",
+        "instructions": "Write a concise WhatsApp agreement follow-up message. Be helpful, professional, and natural. Do not mention internal systems.",
     }
     try:
         message = call_llm(
             [
-                {"role": "system", "content": "You generate outbound WhatsApp automation messages for commerce businesses. Keep it under 320 characters and tailored to the trigger and customer context."},
+                {"role": "system", "content": "You generate outbound WhatsApp automation messages for agreement workflows. Keep it under 320 characters and tailored to the trigger and customer context."},
                 {"role": "user", "content": str(prompt_payload)},
             ],
             tier="balanced",
