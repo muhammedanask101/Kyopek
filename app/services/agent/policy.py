@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 from app.services.agent.learning import learned_token_weights, tokenize
 
 
 INTENT_PRIORS = {
     "general": {"hi", "hello", "hey"},
-    "discovery": {"need", "want", "service", "job", "work", "project", "repair", "install", "contract"},
-    "contractor_approval": {"contractor", "check", "approve", "approval", "send"},
-    "negotiation": {"price", "budget", "timeline", "scope", "change", "revise", "discount", "milestone"},
-    "agreement_confirmation": {"agree", "agreed", "yes", "confirm", "approved", "sign"},
-    "followup": {"later", "tomorrow", "after", "will", "confirm"},
-    "post_agreement": {"update", "progress", "start", "done", "complete"},
-    "support": {"issue", "problem", "wrong", "help"},
+    "discovery": {"need", "want", "service", "job", "work", "project", "repair", "install", "contract", "price", "pricing", "quote", "cost"},
+    "pending_contractor": {"approval", "approve", "waiting", "confirming", "checking"},
+    "negotiation": {"price", "budget", "timeline", "scope", "change", "revise", "discount", "milestone", "counter", "offer", "negotiate"},
+    "agreed": {"agreed", "accepted", "approved", "deal"},
+    "confirmation_pending": {"confirm", "yes", "otp", "sign", "signed", "contract"},
+    "followup": {"later", "tomorrow", "delay", "not now", "will confirm"},
+    "post_agreement": {"start", "progress", "complete", "done", "update"},
 }
 
 
@@ -28,51 +28,67 @@ def analyze_message(message: str, *, user: Dict[str, Any], state: Dict[str, Any]
             if token in priors:
                 scores[intent] += 0.35
             scores[intent] += learned.get(token, 0.0) * 0.2
-
-    workflow = state.get("workflow") or {}
-    if _looks_like_yes(lowered):
-        scores["agreement_confirmation"] += 0.9
-    if any(word in lowered for word in {"later", "tomorrow", "next week", "will confirm"}):
+    sales_session = dict(state.get("sales_session") or {})
+    session_focus = str(sales_session.get("current_focus") or "")
+    workflow_state = str((state.get("agreement_context") or {}).get("state") or (state.get("workflow") or {}).get("stage") or session_focus or "discovery")
+    scores[workflow_state] = scores.get(workflow_state, 0.0) + 0.25
+    if session_focus in {"consult_provider", "signing", "negotiate", "prepare_offer"}:
+        scores["pending_contractor" if session_focus == "consult_provider" else "confirmation_pending" if session_focus == "signing" else "negotiation"] += 0.25
+    if any(word in lowered for word in {"later", "tomorrow", "will confirm", "think about", "get back to you", "check with"}):
         scores["followup"] += 0.8
-    if any(word in lowered for word in {"price", "budget", "timeline", "scope", "change", "instead", "reduce"}):
+    if any(word in lowered for word in {"approved", "approve", "looks good", "send this", "proceed with this"}):
+        scores["pending_contractor"] += 0.65
+    if any(word in lowered for word in {"price", "pricing", "quote", "cost", "timeline", "scope", "change", "instead", "counter", "discount"}):
         scores["negotiation"] += 0.75
-    if any(word in lowered for word in {"contractor", "ask contractor", "check with contractor"}):
-        scores["contractor_approval"] += 0.75
-    if any(word in lowered for word in {"agreement", "contract", "draft", "quote"}):
-        scores["discovery"] += 0.35
-
-    phase = str(workflow.get("stage") or "discovery")
-    if phase == "pending_contractor":
-        scores["contractor_approval"] += 0.5
-    if phase == "negotiation":
-        scores["negotiation"] += 0.5
-    if phase == "agreement_confirmation":
-        scores["agreement_confirmation"] += 0.6
-    if phase == "followup":
-        scores["followup"] += 0.6
-    if phase == "post_agreement":
-        scores["post_agreement"] += 0.6
-
+    if _looks_like_yes(lowered):
+        if workflow_state == "agreed":
+            scores["agreed"] += 0.7
+        elif workflow_state == "confirmation_pending":
+            scores["confirmation_pending"] += 0.8
+    if any(word in lowered for word in {"what", "how", "why", "can you", "do you", "question", "tell me", "explain"}):
+        scores["general"] += 0.45
+        scores["discovery"] += 0.25
+    price_signal = any(word in lowered for word in {"price", "pricing", "quote", "quotation", "cost", "charges", "rate", "package", "estimate"})
+    change_signal = any(word in lowered for word in {"change", "revise", "adjust", "counter", "discount", "lower", "higher", "instead", "include", "exclude", "remove", "add"})
+    delay_signal = any(word in lowered for word in {"later", "tomorrow", "next week", "think about", "get back to you", "check with", "let me think"})
+    acceptance_signal = _looks_like_yes(lowered) or any(word in lowered for word in {"works for me", "sounds good", "let's do it", "lets do it", "go ahead"})
+    hard_reject = any(phrase in lowered for phrase in {"not interested", "leave it", "forget it", "drop it", "no thanks"})
+    amount_signal = bool(re.search(r"(?:₹|rs\.?|inr)?\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakh|lakhs)?", lowered))
+    question_signal = "?" in lowered or any(word in lowered for word in {"what", "how", "why", "can you", "do you", "tell me", "explain"})
     ordered = sorted(scores.items(), key=lambda item: item[1], reverse=True)
-    intent, confidence = ordered[0]
+    intent, confidence_raw = ordered[0]
     runner_up = ordered[1][1] if len(ordered) > 1 else 0.0
-    confidence = max(0.2, min(0.95, 0.3 + confidence * 0.45 + max(0.0, confidence - runner_up) * 0.6))
-    uncertainty = max(0.08, min(1.0, 0.9 - confidence + max(0.0, runner_up * 0.12)))
-    phase_from_intent = _phase_for_intent(intent, phase)
+    confidence = max(0.2, min(0.95, 0.3 + confidence_raw * 0.45 + max(0.0, confidence_raw - runner_up) * 0.6))
+    uncertainty = max(0.08, min(1.0, 0.92 - confidence))
+    phase = _phase_for_intent(intent, workflow_state)
     return {
         "intent": intent,
-        "category": "agreement" if intent != "support" else "support",
+        "category": "agreement",
         "confidence": round(confidence, 3),
         "uncertainty": round(uncertainty, 3),
         "tokens": tokens,
         "signals": ordered,
-        "complexity": "multi_step" if len(tokens) > 10 or phase != "discovery" else "normal",
+        "complexity": "multi_step" if len(tokens) > 10 or workflow_state not in {"discovery", "signed"} else "normal",
         "needs_llm": uncertainty >= 0.45,
         "explicit_cancel": any(phrase in lowered for phrase in {"cancel", "stop", "never mind"}),
-        "phase": phase_from_intent,
-        "probable_yes": _looks_like_yes(lowered),
-        "probable_followup": intent == "followup",
-        "probable_negotiation": intent == "negotiation",
+        "phase": phase,
+        "probable_yes": acceptance_signal,
+        "probable_followup": intent == "followup" or delay_signal,
+        "asks_question": question_signal,
+        "asks_pricing": price_signal,
+        "counter_offer": change_signal or (amount_signal and workflow_state in {"contractor_approved", "negotiation", "agreed", "confirmation_pending"}),
+        "wants_signature": any(word in lowered for word in {"sign", "agreement link", "contract link", "terms link", "send contract"}),
+        "revives_conversation": any(word in lowered for word in {"wait", "let's talk", "lets talk", "discuss", "still interested"}),
+        "buying_signal": acceptance_signal or price_signal or any(word in lowered for word in {"book", "start", "proceed", "go ahead"}),
+        "delay_signal": delay_signal,
+        "hard_reject": hard_reject,
+        "transactional_intent": price_signal or change_signal or acceptance_signal or delay_signal or any(word in lowered for word in {"sign", "contract", "approve"}),
+        "mentioned_budget": _extract_budget_signal(lowered),
+        "provider_message": str(user.get("role") or "") == "vendor",
+        "session_focus": session_focus or workflow_state,
+        "consultation_pending": str((sales_session.get("provider_consultation") or {}).get("status") or "") == "awaiting",
+        "provider_approved_offer": bool((sales_session.get("active_offer") or {}).get("provider_approved")),
+        "client_offer_presented": bool((sales_session.get("active_offer") or {}).get("presented_to_client")),
     }
 
 
@@ -80,14 +96,16 @@ def build_strategy(*, user: Dict[str, Any], profile: Dict[str, Any], analysis: D
     phase = analysis.get("phase") or (state.get("workflow") or {}).get("stage") or "discovery"
     return {
         "mode": analysis.get("category", "agreement"),
-        "goal": "reach_safe_agreement",
+        "goal": "reach_safe_deal_execution",
         "priority": "high" if profile.get("segment") == "vip" else "normal",
         "response_style": "direct",
         "planning_horizon": 3,
         "goal_persistence": bool((state.get("goal_tracking") or {}).get("goal_text")),
         "feedback_bias": (state.get("feedback") or {}).get("sentiment", "neutral"),
         "phase": phase,
+        "session_focus": (state.get("sales_session") or {}).get("current_focus", phase),
         "contractor_must_approve": True,
+        "sales_persona": profile.get("sales_persona", ""),
     }
 
 
@@ -102,26 +120,35 @@ def select_cost_tier(analysis: Dict[str, Any], state: Dict[str, Any], user: Dict
 def cheap_action_allowed(analysis: Dict[str, Any], user: Dict[str, Any], state: Dict[str, Any]) -> bool:
     if (state.get("goal_tracking") or {}).get("current_plan"):
         return False
-    if analysis.get("intent") in {"general", "followup"} and analysis.get("uncertainty", 1.0) <= 0.35:
+    if analysis.get("intent") == "followup" and analysis.get("uncertainty", 1.0) <= 0.35:
         return True
-    if analysis.get("intent") == "agreement_confirmation" and analysis.get("probable_yes"):
+    if analysis.get("phase") == "pending_contractor":
         return True
     return False
 
 
-def _phase_for_intent(intent: str, current_phase: str) -> str:
-    mapping = {
-        "general": current_phase or "discovery",
-        "discovery": "discovery",
-        "contractor_approval": "contractor_approval",
-        "negotiation": "negotiation",
-        "agreement_confirmation": "agreement_confirmation",
-        "followup": "followup",
-        "post_agreement": "post_agreement",
-        "support": current_phase or "discovery",
-    }
-    return mapping.get(intent, current_phase or "discovery")
+def _phase_for_intent(intent: str, workflow_state: str) -> str:
+    if workflow_state in {"draft_created", "pending_contractor", "contractor_approved", "negotiation", "agreed", "confirmation_pending", "signed", "expired"}:
+        if intent == "followup":
+            return "followup"
+        if workflow_state == "signed":
+            return "post_agreement"
+        return workflow_state
+    return "discovery"
 
 
 def _looks_like_yes(lowered: str) -> bool:
-    return bool(re.fullmatch(r"(yes|ok|okay|agree|approved|confirm|confirmed)", lowered))
+    return lowered in {"yes", "ok", "okay", "agree", "approved", "confirm", "confirmed", "signed", "done"}
+
+
+def _extract_budget_signal(lowered: str) -> float | None:
+    match = re.search(r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lakhs)?", lowered)
+    if not match:
+        return None
+    amount = float(match.group(1).replace(",", ""))
+    suffix = str(match.group(2) or "").lower()
+    if suffix == "k":
+        amount *= 1000.0
+    elif suffix in {"lakh", "lakhs"}:
+        amount *= 100000.0
+    return amount

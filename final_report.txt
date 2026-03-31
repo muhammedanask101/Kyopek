@@ -2,117 +2,80 @@ Project Report
 Generated: 2026-03-30
 Workspace: C:\Users\LENOVO\Desktop\Whappers
 
-1. Overview
+1. Current System State
 
-This system is now a FastAPI-based multi-tenant WhatsApp conversational contract backend for service and contract workers.
+This project is now a FastAPI-based multi-tenant WhatsApp conversational contract platform with:
+- a workflow-driven agreement execution engine
+- contractor approval and negotiation support
+- tenant-aware admin and business APIs
+- a Next.js dashboard for superadmin and tenant users
+- preserved Meta WhatsApp messaging and webhook handling
 
-It was refactored in place from the earlier commerce-oriented backend.
+The system was refactored in place from the earlier commerce-oriented backend. It was not rewritten from scratch.
 
-The core architecture remains intact:
-- inbound Meta WhatsApp webhook
-- business and user resolution
-- controller
-- planner
-- tool execution
-- memory and state updates
-- outbound messaging
+2. Backend Runtime Architecture
+
+Core backend architecture still in use:
+- inbound WhatsApp webhook handling
+- tenant and user resolution
+- planner -> tools -> memory loop
+- Mongo-backed persistence
+- outbound message dispatch and retry logic
 - automation and analytics
 
-The system now converts WhatsApp conversations into structured agreements, mediates negotiation safely, captures proof of confirmation, and supports follow-ups.
+Primary backend entrypoint:
+- app/main.py
 
-2. Current Product Direction
-
-Primary workflow:
-1. client starts conversation
-2. agent captures scope and core terms
-3. agent creates a structured draft agreement
-4. agent sends the draft to the contractor for approval
-5. negotiation loop is recorded and versioned
-6. agreement reaches approved/agreed state
-7. proof confirmation or contract-link confirmation is captured
-8. follow-up can be scheduled if the client delays
-9. post-agreement communication can continue
-
-3. Preserved Production Infrastructure
-
-The following systems were intentionally preserved:
-- Meta WhatsApp Cloud API integration
-- webhook verification and parsing flow
-- outbound message dispatch reliability
-- idempotent message sending
-- delivery status persistence
-- 24-hour session-window policy enforcement
-- retry scheduling for retryable outbound failures
-- planner/tools/memory architecture
-- Mongo-backed tenant isolation
-- automation engine reuse
-
-The refactor did not replace the system with a hardcoded chatbot flow.
-
-4. Messaging Architecture
-
-Messaging remains Meta WhatsApp Cloud API only.
-
-Relevant files:
+Preserved production-critical paths:
 - app/routes/whatsapp.py
 - app/services/messaging/provider.py
 - app/services/messaging/meta_provider.py
 - app/services/messaging/service.py
-- app/services/vendor.py
 
-Current behavior:
-- inbound webhook accepts Meta JSON payloads
-- webhook deduplication is preserved
-- delivery statuses are persisted
-- outbound sends remain idempotent
-- per-tenant rate limits remain enforced
-- invalid free-text sends outside the 24-hour session window are blocked
-- contractor approval and negotiation forwarding reuse the same outbound messaging path
+3. Agreement Workflow Engine
 
-5. Agreement Data Model
+Agreements are now workflow instances rather than loose status records.
 
-New agreement-centric persistence was added.
+Current workflow states:
+- discovery
+- draft_created
+- pending_contractor
+- contractor_approved
+- negotiation
+- agreed
+- confirmation_pending
+- signed
+- expired
 
-Collections:
+Current workflow engine:
+- app/services/workflow_engine.py
+
+What it does now:
+- validates allowed transitions
+- validates allowed actions per state
+- resolves next state from tool/action + context
+- supports guarded reopen loops
+- allows context-aware autonomy instead of one rigid hardcoded sequence
+- logs state transitions into interaction_events
+
+Important detail:
+The state machine is still explicit and deterministic, but it is no longer a single static ladder. It now evaluates contextual signals such as:
+- contractor approval presence
+- change requests
+- agreement reached signal
+- confirmation readiness
+- negotiation round limits
+
+4. Agreement Data Model
+
+Mongo collections actively used for agreement execution:
 - agreements
 - agreement_versions
 - negotiation_events
+- contractor_queue
+- interaction_events
 
-agreements fields:
-- agreement_id
-- business_id
-- client_phone
-- contractor_phone
-- status
-- current_version
-- created_at
-- updated_at
-- negotiation_rounds
-- last_confirmation
-- metadata
-
-agreement_versions fields:
-- version_id
-- agreement_id
-- business_id
-- version_number
-- terms
-- created_by
-- created_at
-- change_hash
-- metadata
-
-negotiation_events fields:
-- event_id
-- agreement_id
-- business_id
-- message
-- structured_changes
-- sender
-- timestamp
-- event_hash
-
-Terms JSON now supports:
+Agreement terms support:
 - scope_of_work
 - price
 - timeline
@@ -125,134 +88,85 @@ Relevant files:
 - app/services/agreement.py
 - app/db/mongo.py
 
-6. Agreement Status Lifecycle
+Current agreement behavior:
+- draft creation is idempotent
+- agreement versions store term diffs
+- negotiation events are deduplicated
+- contractor queue entries track pending contractor response windows
+- confirmation proof is stored in agreement metadata
 
-Supported agreement statuses:
-- draft
-- pending_contractor
-- negotiation
-- agreed
-- contract_sent
-- signed
-- expired
+5. Agent Runtime
 
-Status transitions are explicitly guarded in app/services/agreement.py.
-
-The system is designed so the agent must not hallucinate contractor approval and must not finalize without an appropriate lifecycle step.
-
-7. Agent Refactor
-
-The planner, tool, memory, and runtime loop were refactored from cart/order workflows into agreement workflows.
+The planner/tools/memory architecture remains intact and active.
 
 Relevant files:
-- app/services/agent/controller.py
-- app/services/agent/main_agent.py
 - app/services/agent/planner.py
-- app/services/agent/policy.py
 - app/services/agent/tools.py
 - app/services/agent/memory.py
+- app/services/agent/policy.py
+- app/services/agent/controller.py
+- app/services/agent/main_agent.py
 - app/services/agent/validator.py
-- app/services/agent/input_parser.py
-- app/services/state.py
 
-Current phases:
-- discovery
-- contractor_approval
-- negotiation
-- agreement_confirmation
-- followup
-- post_agreement
-
-Current customer-facing tools:
+Current active agreement tools:
 - create_agreement_draft
 - send_to_contractor_for_approval
+- contractor_approve
 - update_agreement_terms
 - record_negotiation_event
 - confirm_agreement
-- generate_contract_link
+- finalize_contract
 - schedule_followup
 
-Context tools retained:
-- inspect_customer_context
-- inspect_support_context
-- inspect_business_context
-- inspect_memory_context
+Current planner behavior:
+- uses workflow state as a first-class control signal
+- does not skip contractor approval
+- does not confirm before agreement
+- does not finalize before confirmation_pending
+- can autonomously choose safe next actions using workflow suggestions
 
-8. Current Runtime State
+6. Contractor Approval and Negotiation
 
-Conversation runtime state now centers on agreement context instead of cart/order state.
+Current contractor flow:
+1. draft created
+2. draft sent to contractor
+3. contractor queue entry created
+4. contractor approval or revision updates agreement state
 
-Primary runtime state keys:
-- workflow
-- agreement_context
-- goal_tracking
-- pending_actions
-- uncertainty
-- feedback
-- last_agreement_id
-- last_contractor_phone
+Current negotiation flow:
+1. client/agent/contractor message recorded
+2. structured change payload stored
+3. agreement version diff stored when terms change
+4. workflow state updates through the workflow engine
+5. negotiation round count incremented
 
-agreement_context currently tracks:
-- agreement_id
-- client_phone
-- contractor_phone
-- phase
-- terms
-- updated_at
+Safety controls:
+- no contractor approval may be hallucinated
+- round limit checks exist
+- invalid workflow actions fail instead of mutating state
 
-9. Contractor Approval and Negotiation
+7. Confirmation and Signing
 
-Contractor approval flow:
-- draft is created
-- draft summary is sent to contractor through the existing outbound messaging system
-- agreement moves to pending_contractor
+Current confirmation modes:
+- proof-style confirmation using YES and timestamp/message metadata
+- contract-link mode with finalize_contract into signed
 
-Negotiation flow:
-- client or agent messages can be stored as negotiation events
-- structured changes are persisted
-- agreement versions are updated when terms change
-- agreement status moves into negotiation when revisions occur
-- negotiation rounds are counted
-- duplicate negotiation events are prevented by event-hash idempotency
+Agreement confirmation data is stored in agreement metadata and last_confirmation fields.
 
-10. Confirmation Modes
+8. Automation and Analytics
 
-Two confirmation modes are now supported:
-
-Proof mode:
-- confirmation is captured from a YES-style reply
-- message_id and timestamp can be stored in last_confirmation
-
-Contract mode:
-- a contract link can be generated
-- agreement moves to contract_sent
-- later confirmation can move the agreement to signed
-
-11. Automation Reuse
-
-The automation engine was retained and repurposed for agreement follow-ups.
+Automation engine remains in use.
 
 Relevant file:
 - app/services/intelligence/automation.py
 
 Current automation triggers:
-- agreement_followup
+- agreement_stalled
+- contractor_waiting
+- client_delayed
 - customer_inactive
 
-Current behavior:
-- follow-up events are queued in automation_events
-- business cooldown and daily caps still apply
-- outbound follow-up messages still use the existing dispatch and messaging policy layer
-- automation feedback now checks for agreement conversion rather than order conversion
-
-12. Analytics
-
-Analytics were extended to agreement-oriented metrics.
-
-Relevant file:
-- app/services/intelligence/analytics.py
-
-Current performance metrics include:
+Current analytics:
 - agreement_conversion_rate
 - negotiation_success_rate
 - avg_agreement_value
@@ -260,114 +174,261 @@ Current performance metrics include:
 - value_per_customer
 - automation_success_rate
 
-Recorded completion metric:
-- agreement_completion
+Relevant file:
+- app/services/intelligence/analytics.py
 
-13. Mongo Index Changes
+9. Auth and Superadmin
 
-Important current indexes include:
-- agreements on business_id + agreement_id
-- agreements on business_id + client_phone + updated_at
-- agreements on business_id + contractor_phone + updated_at
-- agreement_versions on agreement_id + version_number
-- negotiation_events on agreement_id + timestamp
-- negotiation_events on event_hash
-- message_dispatch idempotency index
-- webhook_dedupe key index
-- automation_events queue indexes
+Auth remains API-driven with:
+- access token issuance
+- refresh token rotation
+- role-based access control
 
-Legacy product seeding was removed from startup initialization.
+Relevant files:
+- app/routes/api_auth.py
+- app/services/auth.py
 
-14. Validation and Constraints
+Current roles:
+- superadmin
+- business_admin
+- vendor
 
-Tool input validation is now agreement-specific through Pydantic-backed request validation in:
-- app/services/agent/validator.py
+Superadmin support is now explicit:
+- a dedicated upsert helper exists in app/services/auth.py
+- a seed script exists at scripts/seed_superadmin.py
 
-Current safeguards:
-- agreement drafts require client_phone, contractor_phone, scope_of_work, and timeline
-- term updates require agreement_id and required term structure
-- negotiation events require agreement_id, message, and valid sender
-- confirmation requires agreement_id and valid mode
-- follow-up scheduling requires agreement_id
-- planner guardrails block premature confirmation or contractor send actions when draft state is missing
+Current seed script usage:
+- python scripts/seed_superadmin.py --email admin@example.com --password "change-me"
 
-15. Legacy Commerce Surface
+Latest seeded superadmin requested in this workspace:
+- email: anas@gmail.com
+- password: anas12345
 
-The active agent path no longer depends on:
-- product catalog browsing
-- cart mutation
+10. API Surfaces
+
+Current active admin/business dashboard APIs are agreement-centric.
+
+Relevant files:
+- app/routes/api_dashboard.py
+- app/routes/api_subscription.py
+
+Active admin endpoints include:
+- /api/admin/overview
+- /api/admin/businesses
+- /api/admin/agreements
+- /api/admin/analytics
+- /api/admin/activity
+- /api/admin/vendors
+
+Active tenant endpoints include:
+- /api/business/me
+- /api/business/agreements
+- /api/business/performance
+- /api/business/settings
+- /api/business/vendors
+- /api/onboarding/status
+- /api/onboarding/step
+- /api/subscription/status
+- /api/subscription/create
+
+11. Frontend / Next.js Dashboard
+
+There is an active Next.js dashboard in:
+- dashboard/
+
+Current dashboard state:
+- login page uses email/password auth
+- superadmin navigation is functional against current backend APIs
+- business/contractor navigation is aligned to agreement workflows
+- agreement pages replaced old order-oriented live views
+- onboarding page now collects contractor workspace information
+- contractor onboarding landing page includes subscription plan cards
+
+Relevant frontend files:
+- dashboard/app/login/page.jsx
+- dashboard/app/signup/page.jsx
+- dashboard/app/contractor-onboarding/page.jsx
+- dashboard/app/(app)/page.jsx
+- dashboard/app/(app)/agreements/page.jsx
+- dashboard/app/(app)/businesses/page.jsx
+- dashboard/app/(app)/analytics/page.jsx
+- dashboard/app/(app)/vendors/page.jsx
+- dashboard/app/(app)/onboarding/page.jsx
+- dashboard/app/(app)/settings/page.jsx
+- dashboard/components/app-shell.jsx
+- dashboard/components/ui.jsx
+- dashboard/lib/api.js
+- dashboard/lib/auth-store.js
+
+Current frontend limitations:
+- node_modules is not present in the workspace snapshot
+- frontend build was not executed in this turn
+
+12. Legacy Code Status
+
+Active runtime and dashboard paths no longer depend on:
+- cart flow
 - checkout flow
-- product recommendation flow
-- order status flow
+- product recommendations
+- order-oriented dashboard flows
 
-Some legacy commerce modules still exist in the repository for compatibility and were not fully removed from disk:
-- app/services/vendor.py
-- app/services/order.py
+Deleted earlier in the refactor:
 - app/services/cart_engine.py
+- app/services/order.py
 - app/services/intelligence/recommendations.py
 
-They are no longer the primary runtime path for the conversational agreement flow.
+Still present but no longer part of the active agreement runtime path:
+- product/order helpers inside app/services/vendor.py
 
-16. Current Testing Status
+These remain as compatibility leftovers and were not removed in this documentation-only turn.
 
-Validated in this workspace:
-- agreement draft creation
-- negotiation event idempotency
-- agreement confirmation capture
-- follow-up event scheduling
-- agreement-intent parsing
-- planner routing for confirmation/follow-up
-- existing webhook fallback behavior
-- existing inbound -> agent -> outbound flow safety checks
+13. Validation and Testing Status
 
-Executed commands:
+Backend validation completed in this workspace:
 - python -m unittest tests.test_agent_simulation tests.test_cart_engine tests.test_api_security_and_flow
-- python -m compileall app tests
+- python -m compileall app scripts tests
 
-Passing suites in the current turn:
+Passing backend test scope at report time:
 - tests/test_agent_simulation.py
 - tests/test_cart_engine.py
 - tests/test_api_security_and_flow.py
 
-17. Files Most Relevant To The Current System
+Covered areas include:
+- workflow transition blocking
+- contractor timeout handling
+- negotiation diff behavior
+- webhook fallback behavior
+- auth token rotation
+- onboarding route behavior
 
-- app/models/agreement.py
-- app/services/agreement.py
-- app/db/mongo.py
-- app/routes/whatsapp.py
-- app/services/messaging/provider.py
-- app/services/messaging/meta_provider.py
-- app/services/messaging/service.py
-- app/services/vendor.py
-- app/services/agent/controller.py
-- app/services/agent/main_agent.py
-- app/services/agent/planner.py
-- app/services/agent/policy.py
-- app/services/agent/tools.py
-- app/services/agent/memory.py
-- app/services/agent/validator.py
-- app/services/agent/input_parser.py
-- app/services/intelligence/automation.py
-- app/services/intelligence/analytics.py
-- app/services/state.py
-- tests/test_agent_simulation.py
-- tests/test_cart_engine.py
-- tests/test_api_security_and_flow.py
+14. Manual Deployment Guide
 
-18. Current System Summary
+14.1 Backend Prerequisites
 
-Current state of the backend:
-- FastAPI multi-tenant backend preserved
-- Meta WhatsApp Cloud API integration preserved
-- webhook and outbound reliability preserved
-- planner/tools/memory architecture preserved
-- ecommerce-specific active flow removed from the agent path
-- agreement lifecycle introduced
-- contractor approval loop introduced
-- negotiation history and versioning introduced
-- proof-mode confirmation introduced
-- contract-link mode introduced
-- follow-up automation reused
-- agreement analytics introduced
+You need:
+- Python 3.13 or compatible Python 3.x
+- MongoDB database
+- Meta WhatsApp Cloud API credentials for production messaging
+- optional OpenAI/Gemini keys if LLM-backed planner behavior is desired
 
-This repository now reflects a conversational contract and negotiation system running on the existing production messaging backbone.
+14.2 Backend Environment
+
+Create or update .env with at least:
+- MONGODB_URI
+- MONGODB_DB_NAME
+- MANAGER_SESSION_SECRET
+- META_WHATSAPP_ACCESS_TOKEN
+- META_WHATSAPP_PHONE_NUMBER_ID
+- META_WHATSAPP_VERIFY_TOKEN
+- META_APP_SECRET
+
+Optional but commonly used:
+- OPENAI_API_KEY
+- GEMINI_API_KEY
+- DEBUG or DEBUG_MODE
+- MANAGER_EMAIL
+- MANAGER_PASSWORD
+
+14.3 Backend Install
+
+From repo root:
+
+1. Create a virtual environment
+   python -m venv .venv
+
+2. Activate it
+   .venv\Scripts\Activate.ps1
+
+3. Install dependencies
+   pip install -r requirements.txt
+
+14.4 Seed Superadmin
+
+After environment variables are available:
+
+1. Seed superadmin
+   python scripts/seed_superadmin.py --email admin@example.com --password "change-me"
+
+2. Confirm login later through the dashboard login page
+
+14.5 Run Backend
+
+From repo root:
+- uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+Health check:
+- GET http://127.0.0.1:8000/health
+
+14.6 WhatsApp / Meta Manual Setup
+
+For production use:
+1. configure Meta app credentials in .env
+2. expose the backend publicly over HTTPS
+3. point the Meta webhook to the deployed /webhook/whatsapp route
+4. configure verify token to match META_WHATSAPP_VERIFY_TOKEN
+5. ensure the business WhatsApp number is associated with the configured phone number id
+
+14.7 Frontend Install
+
+From repo root:
+
+1. Move into dashboard
+   cd dashboard
+
+2. Install frontend packages
+   npm install
+
+3. Set frontend API base if needed
+   set NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+
+14.8 Run Frontend
+
+Development:
+- npm run dev
+
+Production build:
+- npm run build
+- npm run start
+
+Default local frontend:
+- http://127.0.0.1:3000
+
+14.9 Manual Local Run Order
+
+Recommended local order:
+1. start MongoDB / confirm Atlas access
+2. export .env values
+3. seed superadmin
+4. start backend on port 8000
+5. start frontend on port 3000
+6. login with seeded superadmin credentials
+
+14.10 Manual Production Deployment Outline
+
+Backend:
+- deploy FastAPI app behind a process manager such as systemd, NSSM, PM2 with Python, or a container platform
+- run uvicorn behind a reverse proxy or managed ingress
+- inject .env values through the host or platform secret manager
+- ensure outbound access to MongoDB and Meta APIs
+
+Frontend:
+- build the Next.js app from dashboard/
+- host it on a Node-capable platform or static-capable platform with server support for Next.js app routing
+- configure NEXT_PUBLIC_API_BASE_URL to the backend public URL
+
+Database:
+- use MongoDB Atlas or a managed Mongo deployment
+- create indexes by letting the app initialize on startup
+
+15. Current Summary
+
+Current state of the project:
+- backend is agreement-first and workflow-driven
+- planner/tools/memory architecture is preserved
+- Meta messaging/webhook path is preserved
+- superadmin auth now has a dedicated seed path
+- dashboard is aligned to agreement and contractor workflows
+- contractor onboarding and plan selection pages exist
+- backend tests are passing
+
+This repository currently represents a WhatsApp-based conversational contract system with a deterministic but context-aware agreement workflow engine and a functional admin/tenant dashboard surface.

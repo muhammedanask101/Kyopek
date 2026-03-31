@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import timedelta
 from typing import Any, Dict, Optional
 
 from pymongo import ReturnDocument
@@ -9,15 +10,7 @@ from app.db.mongo import DEFAULT_BUSINESS_ID, generate_id, get_collection, utc_n
 from app.models.agreement import AgreementRecord, AgreementTerms
 
 
-VALID_TRANSITIONS = {
-    "draft": {"draft", "pending_contractor", "expired"},
-    "pending_contractor": {"pending_contractor", "negotiation", "agreed", "expired"},
-    "negotiation": {"negotiation", "pending_contractor", "agreed", "expired"},
-    "agreed": {"agreed", "contract_sent", "signed", "expired"},
-    "contract_sent": {"contract_sent", "signed", "expired"},
-    "signed": {"signed"},
-    "expired": {"expired"},
-}
+ACTIVE_STATES = {"discovery", "draft_created", "pending_contractor", "contractor_approved", "negotiation", "agreed", "confirmation_pending"}
 
 
 def create_agreement(
@@ -36,7 +29,7 @@ def create_agreement(
             "business_id": business_id,
             "client_phone": client_phone,
             "contractor_phone": contractor_phone,
-            "status": {"$in": ["draft", "pending_contractor", "negotiation", "agreed", "contract_sent"]},
+            "state": {"$in": list(ACTIVE_STATES)},
         },
         sort=[("updated_at", -1)],
     )
@@ -58,28 +51,29 @@ def create_agreement(
         "business_id": business_id or DEFAULT_BUSINESS_ID,
         "client_phone": client_phone,
         "contractor_phone": contractor_phone,
-        "status": "draft",
-        "current_version": 1,
+        "state": "discovery",
+        "current_version": 0,
         "created_at": now,
         "updated_at": now,
         "negotiation_rounds": 0,
         "last_confirmation": {},
         "metadata": metadata or {},
     }
-    version_doc = {
-        "version_id": generate_id("agrv"),
-        "agreement_id": agreement_id,
-        "business_id": business_id or DEFAULT_BUSINESS_ID,
-        "version_number": 1,
-        "terms": normalized_terms,
-        "created_by": created_by,
-        "created_at": now,
-        "change_hash": _terms_hash(normalized_terms),
-        "metadata": metadata or {},
-    }
     get_collection("agreements").insert_one(agreement_doc)
-    get_collection("agreement_versions").insert_one(version_doc)
-    return {"agreement": agreement_doc, "version": version_doc, "created": True}
+    created = _append_version(
+        agreement_id=agreement_id,
+        business_id=business_id,
+        version_number=1,
+        terms=normalized_terms,
+        created_by=created_by,
+        metadata=(metadata or {}) | {"diff": generate_diff({}, normalized_terms)},
+    )
+    agreement = get_collection("agreements").find_one_and_update(
+        {"agreement_id": agreement_id, "business_id": business_id},
+        {"$set": {"current_version": 1, "updated_at": now}},
+        return_document=ReturnDocument.AFTER,
+    )
+    return {"agreement": agreement or agreement_doc, "version": created, "created": True}
 
 
 def get_agreement(agreement_id: str, business_id: str = DEFAULT_BUSINESS_ID) -> Optional[Dict[str, Any]]:
@@ -105,50 +99,68 @@ def update_agreement_terms(
     current_version = get_current_version(agreement_id)
     if current_version and current_version.get("terms") == normalized_terms:
         return {"agreement": agreement, "version": current_version, "updated": False}
-
     next_version = int(agreement.get("current_version") or 0) + 1
+    previous_terms = dict((current_version or {}).get("terms") or {})
+    version_doc = _append_version(
+        agreement_id=agreement_id,
+        business_id=business_id,
+        version_number=next_version,
+        terms=normalized_terms,
+        created_by=created_by,
+        metadata=(metadata or {}) | {"diff": generate_diff(previous_terms, normalized_terms)},
+    )
     now = utc_now()
-    version_doc = {
-        "version_id": generate_id("agrv"),
-        "agreement_id": agreement_id,
-        "business_id": business_id,
-        "version_number": next_version,
-        "terms": normalized_terms,
-        "created_by": created_by,
-        "created_at": now,
-        "change_hash": _terms_hash(normalized_terms),
-        "metadata": metadata or {},
-    }
-    get_collection("agreement_versions").insert_one(version_doc)
     updated_agreement = get_collection("agreements").find_one_and_update(
         {"agreement_id": agreement_id, "business_id": business_id},
         {"$set": {"current_version": next_version, "updated_at": now}},
         return_document=ReturnDocument.AFTER,
     )
-    return {"agreement": updated_agreement, "version": version_doc, "updated": True}
+    get_collection("interaction_events").insert_one(
+        {
+            "business_id": business_id,
+            "phone": str((updated_agreement or agreement).get("client_phone") or ""),
+            "kind": "negotiation_change",
+            "payload": {"agreement_id": agreement_id, "version": next_version, "diff": version_doc.get("metadata", {}).get("diff", {})},
+            "created_at": now,
+        }
+    )
+    return {"agreement": updated_agreement or agreement, "version": version_doc, "updated": True}
 
 
-def transition_agreement_status(
+def set_workflow_state(
     agreement_id: str,
     *,
-    status: str,
+    next_state: str,
     business_id: str = DEFAULT_BUSINESS_ID,
-    extra_fields: Optional[Dict[str, Any]] = None,
-) -> Optional[Dict[str, Any]]:
+    metadata: Optional[Dict[str, Any]] = None,
+    context: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     agreement = get_agreement(agreement_id, business_id=business_id)
     if not agreement:
-        return None
-    current_status = str(agreement.get("status") or "draft")
-    if status not in VALID_TRANSITIONS.get(current_status, {current_status}):
-        return None
-    update_fields = {"status": status, "updated_at": utc_now()}
-    if extra_fields:
-        update_fields.update(extra_fields)
-    return get_collection("agreements").find_one_and_update(
+        raise ValueError("Agreement not found")
+    now = utc_now()
+    current_state = str(agreement.get("state") or "discovery")
+    updated = get_collection("agreements").find_one_and_update(
         {"agreement_id": agreement_id, "business_id": business_id},
-        {"$set": update_fields},
+        {"$set": {"state": next_state, "updated_at": now, **(metadata or {})}},
         return_document=ReturnDocument.AFTER,
     )
+    get_collection("interaction_events").insert_one(
+        {
+            "business_id": business_id,
+            "phone": str((updated or agreement).get("client_phone") or ""),
+            "kind": "agreement_state_update",
+            "payload": {
+                "agreement_id": agreement_id,
+                "from_state": current_state,
+                "to_state": next_state,
+                "metadata": metadata or {},
+                "context": dict(context or {}),
+            },
+            "created_at": now,
+        }
+    )
+    return updated or agreement
 
 
 def record_negotiation_event(
@@ -177,12 +189,55 @@ def record_negotiation_event(
         "event_hash": payload_hash,
     }
     get_collection("negotiation_events").insert_one(event)
-    if sender in {"client", "contractor"}:
+    if sender in {"client", "contractor", "vendor"}:
         get_collection("agreements").update_one(
             {"agreement_id": agreement_id, "business_id": business_id},
             {"$inc": {"negotiation_rounds": 1}, "$set": {"updated_at": utc_now()}},
         )
     return event
+
+
+def create_contractor_queue_entry(
+    *,
+    agreement_id: str,
+    contractor_phone: str,
+    business_id: str = DEFAULT_BUSINESS_ID,
+    expires_in_minutes: int = 120,
+) -> Dict[str, Any]:
+    now = utc_now()
+    expires_at = now + timedelta(minutes=max(5, int(expires_in_minutes)))
+    get_collection("contractor_queue").update_one(
+        {"agreement_id": agreement_id, "contractor_phone": contractor_phone},
+        {
+            "$set": {
+                "business_id": business_id,
+                "agreement_id": agreement_id,
+                "contractor_phone": contractor_phone,
+                "status": "pending",
+                "created_at": now,
+                "expires_at": expires_at,
+                "updated_at": now,
+            }
+        },
+        upsert=True,
+    )
+    return get_collection("contractor_queue").find_one({"agreement_id": agreement_id, "contractor_phone": contractor_phone}) or {}
+
+
+def mark_contractor_queue_responded(agreement_id: str, contractor_phone: str) -> Dict[str, Any] | None:
+    return get_collection("contractor_queue").find_one_and_update(
+        {"agreement_id": agreement_id, "contractor_phone": contractor_phone},
+        {"$set": {"status": "responded", "updated_at": utc_now()}},
+        return_document=ReturnDocument.AFTER,
+    )
+
+
+def expire_contractor_queue(agreement_id: str, contractor_phone: str) -> Dict[str, Any] | None:
+    return get_collection("contractor_queue").find_one_and_update(
+        {"agreement_id": agreement_id, "contractor_phone": contractor_phone},
+        {"$set": {"status": "expired", "updated_at": utc_now()}},
+        return_document=ReturnDocument.AFTER,
+    )
 
 
 def serialize_agreement(document: Dict[str, Any]) -> AgreementRecord:
@@ -191,7 +246,7 @@ def serialize_agreement(document: Dict[str, Any]) -> AgreementRecord:
         business_id=document.get("business_id", DEFAULT_BUSINESS_ID),
         client_phone=document["client_phone"],
         contractor_phone=document["contractor_phone"],
-        status=document["status"],
+        status=document["state"],
         current_version=int(document.get("current_version") or 1),
         created_at=document["created_at"].isoformat() if hasattr(document.get("created_at"), "isoformat") else str(document.get("created_at")),
         updated_at=document["updated_at"].isoformat() if hasattr(document.get("updated_at"), "isoformat") else str(document.get("updated_at")),
@@ -199,6 +254,42 @@ def serialize_agreement(document: Dict[str, Any]) -> AgreementRecord:
         last_confirmation=dict(document.get("last_confirmation") or {}),
         metadata=dict(document.get("metadata") or {}),
     )
+
+
+def generate_diff(old_terms: Dict[str, Any], new_terms: Dict[str, Any]) -> Dict[str, Any]:
+    diff: Dict[str, Any] = {}
+    all_keys = sorted(set(old_terms.keys()) | set(new_terms.keys()))
+    for key in all_keys:
+        old_value = old_terms.get(key)
+        new_value = new_terms.get(key)
+        if old_value != new_value:
+            diff[key] = {"from": old_value, "to": new_value}
+    return diff
+
+
+def _append_version(
+    *,
+    agreement_id: str,
+    business_id: str,
+    version_number: int,
+    terms: Dict[str, Any],
+    created_by: str,
+    metadata: Dict[str, Any],
+) -> Dict[str, Any]:
+    now = utc_now()
+    version_doc = {
+        "version_id": generate_id("agrv"),
+        "agreement_id": agreement_id,
+        "business_id": business_id,
+        "version_number": version_number,
+        "terms": terms,
+        "created_by": created_by,
+        "created_at": now,
+        "change_hash": _terms_hash(terms),
+        "metadata": metadata,
+    }
+    get_collection("agreement_versions").insert_one(version_doc)
+    return version_doc
 
 
 def _terms_hash(terms: Dict[str, Any]) -> str:

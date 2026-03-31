@@ -80,10 +80,14 @@ def _next_hint(observation: ToolObservation, state: Dict[str, Any]) -> str:
         return "recover_or_clarify"
     if observation.tool == "create_agreement_draft":
         return "send_to_contractor_for_approval"
-    if observation.tool in {"send_to_contractor_for_approval", "record_negotiation_event"}:
+    if observation.tool == "send_to_contractor_for_approval":
         return "wait_for_contractor"
+    if observation.tool == "contractor_approve":
+        return "negotiate_or_agree"
+    if observation.tool in {"record_negotiation_event", "update_agreement_terms"}:
+        return "negotiate_or_agree"
     if observation.tool == "confirm_agreement":
+        return "finalize_contract"
+    if observation.tool == "finalize_contract":
         return "post_agreement"
-    if observation.tool in {"create_support_ticket", "resolve_support_ticket"}:
-        return "support_followthrough"
     return "continue"

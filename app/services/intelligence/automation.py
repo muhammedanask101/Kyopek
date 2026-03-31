@@ -8,12 +8,15 @@ from typing import Any, Dict
 from app.db.mongo import get_collection, utc_now
 from app.services.agent.learning import record_event
 from app.services.agent.metrics import record_metric
+from app.services.agreement import expire_contractor_queue, get_agreement, set_workflow_state
 from app.services.llm import call_llm
 from app.services.vendor import get_business_profile, list_businesses, retry_failed_notifications, send_whatsapp_message_async
 
 
 AUTOMATION_ACTIONS = {
-    "agreement_followup": "follow-up message",
+    "agreement_stalled": "follow-up message",
+    "contractor_waiting": "contractor reminder",
+    "client_delayed": "client reminder",
     "customer_inactive": "follow-up message",
 }
 
@@ -61,7 +64,9 @@ def detect_automation_events() -> None:
         if not business_id:
             continue
         _detect_customer_inactive(business_id)
-        _detect_pending_agreement_followups(business_id)
+        _detect_agreement_stalled(business_id)
+        _detect_contractor_waiting(business_id)
+        _detect_client_delayed(business_id)
 
 
 def process_automation_events() -> None:
@@ -107,21 +112,10 @@ def process_automation_feedback() -> None:
         trigger = str(row.get("trigger") or "")
         if not business_id:
             continue
-        converted = get_collection("agreements").count_documents(
-            {
-                "business_id": business_id,
-                "client_phone": phone,
-                "status": {"$in": ["agreed", "contract_sent", "signed"]},
-                "updated_at": {"$gte": row.get("updated_at")},
-            },
-            limit=1,
-        ) > 0
+        converted = get_collection("agreements").count_documents({"business_id": business_id, "client_phone": phone, "state": {"$in": ["agreed", "confirmation_pending", "signed"]}, "updated_at": {"$gte": row.get("updated_at")}}, limit=1) > 0
         get_collection("automation_runs").update_one(
             {"business_id": business_id, "source_event_id": row.get("_id")},
-            {
-                "$set": {"business_id": business_id, "phone": phone, "kind": trigger, "converted": converted, "updated_at": utc_now()},
-                "$setOnInsert": {"created_at": utc_now(), "payload": row.get("payload", {}), "score": row.get("score", 0.0)},
-            },
+            {"$set": {"business_id": business_id, "phone": phone, "kind": trigger, "converted": converted, "updated_at": utc_now()}, "$setOnInsert": {"created_at": utc_now(), "payload": row.get("payload", {}), "score": row.get("score", 0.0)}},
             upsert=True,
         )
         record_metric(business_id, metric="automation_conversion", amount=1.0 if converted else 0.0, dimensions={"kind": trigger, "phone": phone})
@@ -145,16 +139,54 @@ def _detect_customer_inactive(business_id: str) -> None:
         _queue_automation_event(business_id, str(row.get("phone") or ""), "customer_inactive", {"segment": row.get("segment", "unknown")}, score=score)
 
 
-def _detect_pending_agreement_followups(business_id: str) -> None:
-    cutoff = utc_now() - timedelta(hours=6)
-    rows = list(get_collection("agreements").find({"business_id": business_id, "status": {"$in": ["draft", "pending_contractor", "negotiation", "agreed"]}, "updated_at": {"$lte": cutoff}}))
+def _detect_agreement_stalled(business_id: str) -> None:
+    cutoff = utc_now() - timedelta(minutes=45)
+    rows = list(get_collection("agreements").find({"business_id": business_id, "state": {"$in": ["contractor_approved", "negotiation", "agreed"]}, "updated_at": {"$lte": cutoff}}))
     for row in rows:
         _queue_automation_event(
             business_id,
             str(row.get("client_phone") or ""),
-            "agreement_followup",
-            {"agreement_id": row.get("agreement_id"), "status": row.get("status")},
-            score=0.72,
+            "agreement_stalled",
+            {"agreement_id": row.get("agreement_id"), "state": row.get("state"), "contractor_phone": row.get("contractor_phone")},
+            score=0.76,
+        )
+
+
+def _detect_contractor_waiting(business_id: str) -> None:
+    now = utc_now()
+    rows = list(get_collection("contractor_queue").find({"business_id": business_id, "status": "pending"}))
+    for row in rows:
+        agreement_id = str(row.get("agreement_id") or "")
+        contractor_phone = str(row.get("contractor_phone") or "")
+        if row.get("expires_at") and row["expires_at"] <= now:
+            expire_contractor_queue(agreement_id, contractor_phone)
+            try:
+                set_workflow_state(agreement_id, next_state="expired", business_id=business_id)
+            except Exception:
+                pass
+            get_collection("interaction_events").insert_one({"business_id": business_id, "phone": contractor_phone, "kind": "contractor_delay", "payload": {"agreement_id": agreement_id, "status": "expired"}, "created_at": now})
+            continue
+        if row.get("created_at") and row["created_at"] <= now - timedelta(minutes=20):
+            _queue_automation_event(
+                business_id,
+                contractor_phone,
+                "contractor_waiting",
+                {"agreement_id": agreement_id, "state": "pending_contractor"},
+                score=0.8,
+            )
+            get_collection("interaction_events").insert_one({"business_id": business_id, "phone": contractor_phone, "kind": "contractor_delay", "payload": {"agreement_id": agreement_id, "status": "reminded"}, "created_at": now})
+
+
+def _detect_client_delayed(business_id: str) -> None:
+    cutoff = utc_now() - timedelta(minutes=30)
+    rows = list(get_collection("agreements").find({"business_id": business_id, "state": "confirmation_pending", "updated_at": {"$lte": cutoff}}))
+    for row in rows:
+        _queue_automation_event(
+            business_id,
+            str(row.get("client_phone") or ""),
+            "client_delayed",
+            {"agreement_id": row.get("agreement_id"), "state": row.get("state"), "contractor_phone": row.get("contractor_phone")},
+            score=0.78,
         )
 
 
@@ -190,18 +222,21 @@ def _generate_automation_message(event: Dict[str, Any]) -> str:
     trigger = str(event.get("trigger") or "")
     payload = dict(event.get("payload") or {})
     profile = get_business_profile(business_id)
+    agreement = get_agreement(str(payload.get("agreement_id") or ""), business_id=business_id) if payload.get("agreement_id") else None
     prompt_payload = {
         "business_name": profile.get("name", "the business"),
         "trigger": trigger,
+        "agreement_id": payload.get("agreement_id"),
+        "agreement_state": payload.get("state"),
+        "contractor_phone": payload.get("contractor_phone"),
         "action": event.get("action"),
-        "payload": payload,
-        "instructions": "Write a concise WhatsApp agreement follow-up message. Be helpful, professional, and natural. Do not mention internal systems.",
+        "instructions": "Write a concise WhatsApp deal-execution message. It must mention the agreement context and contractor availability naturally when relevant. Do not mention internal systems.",
     }
     try:
         message = call_llm(
             [
-                {"role": "system", "content": "You generate outbound WhatsApp automation messages for agreement workflows. Keep it under 320 characters and tailored to the trigger and customer context."},
-                {"role": "user", "content": str(prompt_payload)},
+                {"role": "system", "content": "You generate outbound WhatsApp automation messages for a workflow-driven contract system. Keep it under 320 characters and contextual."},
+                {"role": "user", "content": str(prompt_payload | {"agreement_exists": bool(agreement)})},
             ],
             tier="balanced",
         ).strip()

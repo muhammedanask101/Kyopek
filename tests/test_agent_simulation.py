@@ -4,6 +4,8 @@ import asyncio
 import sys
 import types
 import unittest
+import unittest.mock
+from datetime import timedelta
 
 if "fastapi" not in sys.modules:
     fastapi = types.ModuleType("fastapi")
@@ -74,19 +76,21 @@ if "pydantic" not in sys.modules:
     pydantic.Field = lambda default=None, **kwargs: default
     sys.modules["pydantic"] = pydantic
 
-from app.services.agent.memory import DEFAULT_STATE, update_goal_tracking
-from app.services.agent.policy import analyze_message
-from app.services.agent.planner import decide_action_without_llm, fallback_by_intent, route_by_phase
-from app.services.agent.tools import execute_tool
+from app.db.mongo import utc_now
 from app.services.agent.main_agent import run_agent
+from app.services.agent.memory import DEFAULT_STATE, update_goal_tracking
+from app.services.agent.planner import decide_action_without_llm, route_by_phase
+from app.services.agent.policy import analyze_message
+from app.services.agent.tools import execute_tool
 
 
 class _FakeCursor(list):
-    def sort(self, *args, **kwargs):
-        return self
+    def sort(self, field, direction=1):
+        reverse = direction < 0
+        return _FakeCursor(sorted(self, key=lambda row: row.get(field), reverse=reverse))
 
-    def limit(self, *args, **kwargs):
-        return self
+    def limit(self, count):
+        return _FakeCursor(self[:count])
 
 
 class _FakeCollection:
@@ -98,14 +102,13 @@ class _FakeCollection:
 
     def find(self, query: dict | None = None):
         query = query or {}
-        rows = [dict(row) for row in self.docs if all(row.get(key) == value or (isinstance(value, dict) and _match_filter(row.get(key), value)) for key, value in query.items())]
-        return _FakeCursor(rows)
+        return _FakeCursor([dict(row) for row in self.docs if _matches(row, query)])
 
     def find_one(self, query: dict, sort=None):
         rows = self.find(query)
         if sort:
             field, direction = sort[0]
-            rows = _FakeCursor(sorted(rows, key=lambda row: row.get(field), reverse=direction < 0))
+            rows = rows.sort(field, direction)
         return rows[0] if rows else None
 
     def find_one_and_update(self, query: dict, update: dict, return_document=None):
@@ -113,42 +116,59 @@ class _FakeCollection:
         if not row:
             return None
         for stored in self.docs:
-            if stored.get("agreement_id") == row.get("agreement_id") or stored.get("_id") == row.get("_id"):
-                stored.update(update.get("$set", {}))
+            if _matches(stored, query):
+                _apply_update(stored, update)
                 return dict(stored)
         return None
 
     def update_one(self, query: dict, update: dict, upsert: bool = False):
-        row = self.find_one(query)
-        if row:
-            for stored in self.docs:
-                if all(stored.get(key) == value for key, value in query.items() if not isinstance(value, dict)):
-                    stored.update(update.get("$set", {}))
-                    for key, value in update.get("$inc", {}).items():
-                        stored[key] = int(stored.get(key) or 0) + int(value)
-                    return
+        for stored in self.docs:
+            if _matches(stored, query):
+                _apply_update(stored, update)
+                return types.SimpleNamespace(upserted_id=None)
         if upsert:
-            document = dict(query)
-            document.update(update.get("$setOnInsert", {}))
-            document.update(update.get("$set", {}))
-            self.docs.append(document)
+            doc = {}
+            for key, value in query.items():
+                if not isinstance(value, dict):
+                    doc[key] = value
+            doc.update(update.get("$setOnInsert", {}))
+            doc.update(update.get("$set", {}))
+            self.docs.append(doc)
+            return types.SimpleNamespace(upserted_id="upserted")
+        return types.SimpleNamespace(upserted_id=None)
 
     def count_documents(self, query: dict, limit: int | None = None) -> int:
         count = len(self.find(query))
         return min(count, limit) if limit else count
 
 
-def _match_filter(actual, expected: dict) -> bool:
-    if "$in" in expected:
-        return actual in expected["$in"]
-    if "$ne" in expected:
-        return actual != expected["$ne"]
-    return False
+def _matches(row: dict, query: dict) -> bool:
+    for key, expected in query.items():
+        actual = row.get(key)
+        if isinstance(expected, dict):
+            if "$in" in expected and actual not in expected["$in"]:
+                return False
+            if "$ne" in expected and actual == expected["$ne"]:
+                return False
+            if "$lte" in expected and not (actual <= expected["$lte"]):
+                return False
+            if "$gte" in expected and not (actual >= expected["$gte"]):
+                return False
+        elif actual != expected:
+            return False
+    return True
 
 
-class AgreementAgentTests(unittest.TestCase):
+def _apply_update(stored: dict, update: dict) -> None:
+    stored.update(update.get("$set", {}))
+    for key, value in update.get("$inc", {}).items():
+        stored[key] = int(stored.get(key) or 0) + int(value)
+
+
+class WorkflowAgreementTests(unittest.TestCase):
     def setUp(self) -> None:
         import app.services.agreement as agreement_mod
+        import app.services.agent.commercial_intelligence as commercial_mod
         import app.services.agent.tools as tools_mod
         import app.services.agent.memory as memory_mod
         import app.services.intelligence.analytics as analytics_mod
@@ -158,15 +178,16 @@ class AgreementAgentTests(unittest.TestCase):
             "agreements": _FakeCollection(),
             "agreement_versions": _FakeCollection(),
             "negotiation_events": _FakeCollection(),
+            "contractor_queue": _FakeCollection(),
             "automation_events": _FakeCollection(),
+            "automation_runs": _FakeCollection(),
+            "automation_log": _FakeCollection(),
             "businesses": _FakeCollection(),
-            "support_tickets": _FakeCollection(),
             "semantic_memory": _FakeCollection(),
             "conversation_summaries": _FakeCollection(),
             "chat_history": _FakeCollection(),
             "conversation_state": _FakeCollection(),
             "customer_profiles": _FakeCollection(),
-            "automation_log": _FakeCollection(),
             "performance_metrics": _FakeCollection(),
             "agent_traces": _FakeCollection(),
             "interaction_events": _FakeCollection(),
@@ -179,7 +200,9 @@ class AgreementAgentTests(unittest.TestCase):
             unittest.mock.patch.object(memory_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(analytics_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(automation_mod, "get_collection", side_effect=lambda name: self.collections[name]),
+            unittest.mock.patch.object(commercial_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
             unittest.mock.patch.object(tools_mod, "send_whatsapp_message", return_value={"success": True, "message_id": "wamid.1"}),
+            unittest.mock.patch.object(tools_mod, "get_business_profile", return_value={"business_id": "biz_default", "name": "Contracts Co", "business_type": "services", "whatsapp_number": "whatsapp:+919999999999", "vendor_phone": "whatsapp:+922222222222", "default_offers": []}),
             unittest.mock.patch.object(tools_mod, "record_event", lambda *args, **kwargs: None),
             unittest.mock.patch.object(tools_mod, "record_tool_outcome", lambda *args, **kwargs: None),
             unittest.mock.patch.object(tools_mod, "update_learning_profile", lambda *args, **kwargs: None),
@@ -189,7 +212,6 @@ class AgreementAgentTests(unittest.TestCase):
             unittest.mock.patch.object(memory_mod, "generate_insights", return_value=[]),
             unittest.mock.patch.object(memory_mod, "retrieve", return_value=[]),
             unittest.mock.patch.object(memory_mod, "get_business_profile", return_value={"name": "Contracts Co", "business_type": "services"}),
-            unittest.mock.patch("app.services.agent.controller.get_customer_profile", return_value={"segment": "new"}),
         ]
         for patcher in self._patches:
             patcher.start()
@@ -198,7 +220,7 @@ class AgreementAgentTests(unittest.TestCase):
         for patcher in reversed(self._patches):
             patcher.stop()
 
-    def test_create_agreement_draft_writes_agreement_and_version(self) -> None:
+    def _create_draft(self) -> str:
         observation = execute_tool(
             "create_agreement_draft",
             {
@@ -206,103 +228,240 @@ class AgreementAgentTests(unittest.TestCase):
                 "contractor_phone": "whatsapp:+922222222222",
                 "terms": {"scope_of_work": "Paint two rooms", "price": 12000, "timeline": "3 days", "conditions": ["Paint included"]},
             },
-            state={"workflow": {}, "agreement_context": {}},
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
             user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
             style="english",
             memory={},
         )
         self.assertTrue(observation.ok)
-        self.assertEqual(len(self.collections["agreements"].docs), 1)
-        self.assertEqual(len(self.collections["agreement_versions"].docs), 1)
-        self.assertEqual(observation.state_patch["workflow"]["stage"], "contractor_approval")
+        self.assertEqual(observation.data["state"], "draft_created")
+        return observation.data["agreement_id"]
 
-    def test_negotiation_event_is_idempotent(self) -> None:
-        self.test_create_agreement_draft_writes_agreement_and_version()
-        agreement_id = self.collections["agreements"].docs[0]["agreement_id"]
-        first = execute_tool(
-            "record_negotiation_event",
-            {"agreement_id": agreement_id, "message": "Can we reduce the price to Rs 10000?", "structured_changes": {"price": "10000"}, "sender": "client"},
-            state={"last_agreement_id": agreement_id, "workflow": {}, "agreement_context": {}},
-            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
-            style="english",
-            memory={},
-        )
-        second = execute_tool(
-            "record_negotiation_event",
-            {"agreement_id": agreement_id, "message": "Can we reduce the price to Rs 10000?", "structured_changes": {"price": "10000"}, "sender": "client"},
-            state={"last_agreement_id": agreement_id, "workflow": {}, "agreement_context": {}},
-            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
-            style="english",
-            memory={},
-        )
-        self.assertTrue(first.ok)
-        self.assertTrue(second.ok)
-        self.assertEqual(len(self.collections["negotiation_events"].docs), 1)
-
-    def test_confirm_agreement_records_yes_proof(self) -> None:
-        self.test_create_agreement_draft_writes_agreement_and_version()
-        agreement_id = self.collections["agreements"].docs[0]["agreement_id"]
-        self.collections["agreements"].docs[0]["status"] = "agreed"
+    def test_invalid_transition_blocked(self) -> None:
+        agreement_id = self._create_draft()
         observation = execute_tool(
             "confirm_agreement",
-            {"agreement_id": agreement_id, "mode": "proof", "confirmation_text": "YES", "message_id": "wamid.123"},
-            state={"last_agreement_id": agreement_id, "workflow": {"stage": "agreement_confirmation"}, "agreement_context": {}},
+            {"agreement_id": agreement_id, "confirmation_text": "YES"},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}},
             user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
             style="english",
             memory={},
         )
-        self.assertTrue(observation.ok)
-        self.assertEqual(observation.data["confirmation"]["text"], "YES")
+        self.assertFalse(observation.ok)
+        self.assertIn("not allowed", observation.error.lower())
 
-    def test_followup_tool_queues_automation_event(self) -> None:
-        self.test_create_agreement_draft_writes_agreement_and_version()
-        agreement_id = self.collections["agreements"].docs[0]["agreement_id"]
-        observation = execute_tool(
-            "schedule_followup",
-            {"agreement_id": agreement_id, "reason": "client_requested_later"},
-            state={"last_agreement_id": agreement_id, "workflow": {}, "agreement_context": {}},
+    def test_contractor_timeout_expires_agreement(self) -> None:
+        import app.services.intelligence.automation as automation_mod
+
+        agreement_id = self._create_draft()
+        execute_tool(
+            "send_to_contractor_for_approval",
+            {"agreement_id": agreement_id},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}},
             user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
             style="english",
             memory={},
         )
-        self.assertTrue(observation.ok)
-        self.assertEqual(len(self.collections["automation_events"].docs), 1)
+        self.collections["contractor_queue"].docs[0]["created_at"] = utc_now() - timedelta(minutes=30)
+        self.collections["contractor_queue"].docs[0]["expires_at"] = utc_now() - timedelta(minutes=1)
+        automation_mod._detect_contractor_waiting("biz_default")
+        self.assertEqual(self.collections["agreements"].docs[0]["state"], "expired")
+        self.assertEqual(self.collections["contractor_queue"].docs[0]["status"], "expired")
+
+    def test_negotiation_diff_stored_on_version(self) -> None:
+        agreement_id = self._create_draft()
+        execute_tool(
+            "send_to_contractor_for_approval",
+            {"agreement_id": agreement_id},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        execute_tool(
+            "contractor_approve",
+            {"agreement_id": agreement_id},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}},
+            user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        update = execute_tool(
+            "update_agreement_terms",
+            {"agreement_id": agreement_id, "terms": {"scope_of_work": "Paint three rooms", "price": 15000, "timeline": "4 days", "conditions": ["Paint included"]}},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "contractor_approved"}, "agreement_context": {"state": "contractor_approved"}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(update.ok)
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(latest_version["metadata"]["diff"]["price"]["to"], 15000)
+        self.assertEqual(self.collections["agreements"].docs[0]["state"], "negotiation")
+
+    def test_workflow_consistency_through_signing(self) -> None:
+        agreement_id = self._create_draft()
+        execute_tool("send_to_contractor_for_approval", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("contractor_approve", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}}, user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("record_negotiation_event", {"agreement_id": agreement_id, "message": "All good, keep the same terms.", "structured_changes": {"conditions": ["All good"]}, "sender": "client"}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "contractor_approved"}, "agreement_context": {"state": "contractor_approved"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.collections["agreements"].docs[0]["state"] = "agreed"
+        confirm = execute_tool("confirm_agreement", {"agreement_id": agreement_id, "confirmation_text": "YES"}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "agreed"}, "agreement_context": {"state": "agreed"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        finalize = execute_tool("finalize_contract", {"agreement_id": agreement_id, "otp_verified": True}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "confirmation_pending"}, "agreement_context": {"state": "confirmation_pending"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.assertTrue(confirm.ok)
+        self.assertTrue(finalize.ok)
+        self.assertEqual(self.collections["agreements"].docs[0]["state"], "signed")
 
     def test_policy_detects_negotiation(self) -> None:
-        analysis = analyze_message("Can you change the price and timeline?", user={"role": "customer"}, state={"workflow": {}}, learning_profile={})
+        analysis = analyze_message("Can you change the price and timeline?", user={"role": "customer"}, state={"workflow": {}, "agreement_context": {"state": "contractor_approved"}}, learning_profile={})
         self.assertEqual(analysis["intent"], "negotiation")
 
-    def test_planner_routes_yes_to_confirmation(self) -> None:
-        decision = route_by_phase("agreement_confirmation", "YES", {"last_agreement_id": "agr_1"}, {"probable_yes": True})
-        self.assertEqual(decision.action, "confirm_agreement")
+    def test_route_by_phase_uses_workflow_state(self) -> None:
+        decision = route_by_phase("confirmation_pending", "signed", {"last_agreement_id": "agr_1"}, {"probable_yes": False})
+        self.assertEqual(decision.action, "finalize_contract")
 
-    def test_goal_tracking_completes_on_confirmation(self) -> None:
+    def test_route_by_phase_allows_question_without_breaking_flow(self) -> None:
+        decision = route_by_phase(
+            "negotiation",
+            "How does the warranty work on this service?",
+            {"last_agreement_id": "agr_1", "sales_session": {"active_offer": {"provider_approved": True, "presented_to_client": True}}},
+            {"asks_question": True, "transactional_intent": False, "provider_message": False, "wants_signature": False},
+        )
+        self.assertIsNone(decision)
+
+    def test_goal_tracking_completes_on_finalize(self) -> None:
         state = dict(DEFAULT_STATE)
-        tracking = update_goal_tracking(state, intent="agreement_confirmation", user_message="yes")
-        updated = update_goal_tracking({"goal_tracking": tracking}, intent="agreement_confirmation", user_message="yes", observation={"tool": "confirm_agreement", "ok": True})
+        tracking = update_goal_tracking(state, intent="confirmation_pending", user_message="otp")
+        updated = update_goal_tracking({"goal_tracking": tracking}, intent="confirmation_pending", user_message="otp", observation={"tool": "finalize_contract", "ok": True})
         self.assertEqual(updated["status"], "completed")
 
     def test_deterministic_fallback_uses_followup_tool(self) -> None:
-        decision = decide_action_without_llm("followup", {"stage": "followup"}, "later", state={"last_agreement_id": "agr_1"}, analysis={"phase": "followup"})
+        decision = decide_action_without_llm("followup", {"stage": "confirmation_pending"}, "later", state={"last_agreement_id": "agr_1"}, analysis={"phase": "followup"})
         self.assertEqual(decision.action, "schedule_followup")
 
-    def test_agent_run_returns_confirmation_reply(self) -> None:
+    def test_default_offer_matching_prefers_relevant_offer(self) -> None:
+        import app.services.agent.tools as tools_mod
+
+        tools_mod.get_business_profile.return_value = {
+            "business_id": "biz_default",
+            "name": "Contracts Co",
+            "business_type": "services",
+            "whatsapp_number": "whatsapp:+919999999999",
+            "vendor_phone": "whatsapp:+922222222222",
+            "default_offers": [
+                {"offer_id": "paint", "title": "Painting package", "summary": "Wall painting", "scope_of_work": "Paint two rooms", "price": 18000, "timeline": "4 days", "conditions": [], "active": True},
+                {"offer_id": "clean", "title": "Deep cleaning package", "summary": "Apartment deep cleaning", "scope_of_work": "Deep clean a 2 bedroom apartment", "price": 6500, "timeline": "1 day", "conditions": [], "active": True},
+            ],
+        }
+        observation = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Need deep cleaning for a 2 bedroom apartment", "timeline": "1 day", "price": 6000},
+                "raw_message": "Need deep cleaning for a 2 bedroom apartment around 6000 in 1 day",
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(observation.ok)
+        self.assertEqual(observation.data["default_offer"]["offer_id"], "clean")
+
+    def test_vendor_counteroffer_updates_terms_from_freeform_message(self) -> None:
+        agreement_id = self._create_draft()
+        execute_tool(
+            "record_negotiation_event",
+            {
+                "agreement_id": agreement_id,
+                "message": "We can do this for Rs 15000 in 4 days with 50% advance.",
+                "structured_changes": {},
+                "sender": "vendor",
+            },
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}},
+            user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(float(latest_version["terms"]["price"]), 15000.0)
+        self.assertEqual(latest_version["terms"]["timeline"], "4 days")
+
+    def test_llm_offer_selection_is_used_when_available(self) -> None:
+        import app.services.agent.commercial_intelligence as commercial_mod
+        import app.services.agent.tools as tools_mod
+
+        tools_mod.get_business_profile.return_value = {
+            "business_id": "biz_default",
+            "name": "Contracts Co",
+            "business_type": "services",
+            "whatsapp_number": "whatsapp:+919999999999",
+            "vendor_phone": "whatsapp:+922222222222",
+            "default_offers": [
+                {"offer_id": "paint", "title": "Painting package", "summary": "Wall painting", "scope_of_work": "Paint two rooms", "price": 18000, "timeline": "4 days", "conditions": [], "active": True},
+                {"offer_id": "clean", "title": "Deep cleaning package", "summary": "Apartment deep cleaning", "scope_of_work": "Deep clean a 2 bedroom apartment", "price": 6500, "timeline": "1 day", "conditions": [], "active": True},
+            ],
+        }
+        with unittest.mock.patch.object(commercial_mod, "call_llm", return_value='{"offer_id":"paint","reason":"Best fit for the request","confidence":0.92}'):
+            observation = execute_tool(
+                "create_agreement_draft",
+                {
+                    "client_phone": "whatsapp:+911111111111",
+                    "contractor_phone": "whatsapp:+922222222222",
+                    "terms": {"scope_of_work": "Need apartment work", "timeline": "soon", "price": 12000},
+                    "raw_message": "Need apartment work",
+                },
+                state={"workflow": {}, "agreement_context": {}, "last_agreement_id": "", "sales_session": {}},
+                user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+                style="english",
+                memory={},
+            )
+        self.assertEqual(observation.data["default_offer"]["offer_id"], "paint")
+        self.assertEqual(observation.data["default_offer"]["selection_mode"], "llm")
+
+    def test_llm_provider_decision_is_used_when_available(self) -> None:
+        import app.services.agent.commercial_intelligence as commercial_mod
+
+        agreement_id = self._create_draft()
+        with unittest.mock.patch.object(
+            commercial_mod,
+            "call_llm",
+            return_value='{"decision":"counter","price":17500,"timeline":"5 days","scope_of_work":"","conditions":["50% advance"],"notes":"Counter with revised timing","confidence":0.95}',
+        ):
+            execute_tool(
+                "record_negotiation_event",
+                {
+                    "agreement_id": agreement_id,
+                    "message": "We can do 17500 in 5 days with 50% advance.",
+                    "structured_changes": {},
+                    "sender": "vendor",
+                },
+                state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}, "sales_session": {}},
+                user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+                style="english",
+                memory={"history": []},
+            )
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(float(latest_version["terms"]["price"]), 17500.0)
+        self.assertEqual(latest_version["terms"]["timeline"], "5 days")
+
+    def test_agent_run_returns_signed_reply(self) -> None:
         import app.services.agent.main_agent as main_mod
 
-        with unittest.mock.patch.object(main_mod, "execute_tool", return_value=main_mod.ToolObservation(tool="confirm_agreement", ok=True, message="Agreement confirmation recorded.", data={"agreement_id": "agr_1"}, state_patch={"workflow": {"stage": "post_agreement"}})):
-            with unittest.mock.patch.object(main_mod, "choose_next_action", return_value=main_mod.PlannerDecision(action="confirm_agreement", arguments={"agreement_id": "agr_1", "mode": "proof"}, confidence=0.9)):
+        with unittest.mock.patch.object(main_mod, "execute_tool", return_value=main_mod.ToolObservation(tool="finalize_contract", ok=True, message="Contract finalized and signed.", data={"agreement_id": "agr_1"}, state_patch={"workflow": {"stage": "signed"}})):
+            with unittest.mock.patch.object(main_mod, "choose_next_action", return_value=main_mod.PlannerDecision(action="finalize_contract", arguments={"agreement_id": "agr_1"}, confidence=0.9)):
                 result = asyncio.run(
                     run_agent(
-                        user_message="YES",
+                        user_message="signed",
                         user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
-                        state={"workflow": {"name": "agreement_lifecycle", "stage": "agreement_confirmation"}, "agreement_context": {"agreement_id": "agr_1"}, "goal_tracking": {}},
+                        state={"workflow": {"name": "agreement_lifecycle", "stage": "confirmation_pending"}, "agreement_context": {"agreement_id": "agr_1", "state": "confirmation_pending"}, "goal_tracking": {}},
                         memory_payload={"style": "english"},
                         profile={},
                         learning_profile={},
                         style="english",
                     )
                 )
-        self.assertEqual(result.reply, "Agreement confirmation recorded.")
+        self.assertEqual(result.reply, "Contract finalized and signed.")
 
 
 if __name__ == "__main__":

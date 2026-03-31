@@ -174,6 +174,10 @@ def create_business(
     support_details: str = "",
     policies: str = "",
     delivery_info: str = "",
+    business_logic: str = "",
+    sales_persona: str = "",
+    contract_terms_url: str = "",
+    default_offers: Optional[List[Dict[str, Any]]] = None,
     messaging_rate_limit_per_minute: int = 30,
     automation_cooldown_minutes: int = 180,
     automation_max_messages_per_day: int = 2,
@@ -202,6 +206,10 @@ def create_business(
                     "support_details": support_details.strip(),
                     "policies": policies.strip(),
                     "delivery_info": delivery_info.strip(),
+                    "business_logic": business_logic.strip(),
+                    "sales_persona": sales_persona.strip(),
+                    "contract_terms_url": contract_terms_url.strip(),
+                    "default_offers": _normalize_default_offers(default_offers),
                     "messaging_rate_limit_per_minute": max(1, int(messaging_rate_limit_per_minute)),
                     "automation_cooldown_minutes": max(5, int(automation_cooldown_minutes)),
                     "automation_max_messages_per_day": max(1, int(automation_max_messages_per_day)),
@@ -234,6 +242,10 @@ def create_business(
         "support_details": support_details.strip(),
         "policies": policies.strip(),
         "delivery_info": delivery_info.strip(),
+        "business_logic": business_logic.strip(),
+        "sales_persona": sales_persona.strip(),
+        "contract_terms_url": contract_terms_url.strip(),
+        "default_offers": _normalize_default_offers(default_offers),
         "messaging_rate_limit_per_minute": max(1, int(messaging_rate_limit_per_minute)),
         "automation_cooldown_minutes": max(5, int(automation_cooldown_minutes)),
         "automation_max_messages_per_day": max(1, int(automation_max_messages_per_day)),
@@ -261,6 +273,10 @@ def update_business(
     support_details: Optional[str] = None,
     policies: Optional[str] = None,
     delivery_info: Optional[str] = None,
+    business_logic: Optional[str] = None,
+    sales_persona: Optional[str] = None,
+    contract_terms_url: Optional[str] = None,
+    default_offers: Optional[List[Dict[str, Any]]] = None,
     messaging_rate_limit_per_minute: Optional[int] = None,
     automation_cooldown_minutes: Optional[int] = None,
     automation_max_messages_per_day: Optional[int] = None,
@@ -295,6 +311,14 @@ def update_business(
         update_fields["policies"] = policies.strip()
     if delivery_info is not None:
         update_fields["delivery_info"] = delivery_info.strip()
+    if business_logic is not None:
+        update_fields["business_logic"] = business_logic.strip()
+    if sales_persona is not None:
+        update_fields["sales_persona"] = sales_persona.strip()
+    if contract_terms_url is not None:
+        update_fields["contract_terms_url"] = contract_terms_url.strip()
+    if default_offers is not None:
+        update_fields["default_offers"] = _normalize_default_offers(default_offers)
     if messaging_rate_limit_per_minute is not None:
         update_fields["messaging_rate_limit_per_minute"] = max(1, int(messaging_rate_limit_per_minute))
     if automation_cooldown_minutes is not None:
@@ -525,6 +549,10 @@ def get_business_profile(business_id: str = DEFAULT_BUSINESS_ID) -> Dict[str, An
         "support_details": "",
         "policies": "",
         "delivery_info": "",
+        "business_logic": "",
+        "sales_persona": "",
+        "contract_terms_url": "",
+        "default_offers": [],
         "broadcast_groups": [],
         "active": True,
     }
@@ -614,7 +642,6 @@ def get_top_products_for_window(business_id: str = DEFAULT_BUSINESS_ID, *, time_
 def get_business_health_metrics(business_id: str = DEFAULT_BUSINESS_ID) -> Dict[str, Any]:
     summary = summarize_sales(business_id, time_window="30d")
     pending_orders = get_collection("orders").count_documents({"business_id": business_id, "status": "pending"})
-    open_tickets = get_collection("support_tickets").count_documents({"business_id": business_id, "status": {"$ne": "resolved"}})
     automation_runs = list(get_collection("automation_runs").find({"business_id": business_id}).sort("created_at", -1).limit(100))
     successful_automation = sum(1 for row in automation_runs if row.get("converted"))
     return {
@@ -622,7 +649,6 @@ def get_business_health_metrics(business_id: str = DEFAULT_BUSINESS_ID) -> Dict[
         "orders_last_30d": summary["orders"],
         "avg_order_value": summary["avg_order_value"],
         "pending_orders": pending_orders,
-        "open_tickets": open_tickets,
         "automation_success_rate": round(successful_automation / max(len(automation_runs), 1), 4) if automation_runs else 0.0,
         "top_products": get_top_products_for_window(business_id, time_window="30d", limit=5),
     }
@@ -658,7 +684,6 @@ def summarize_business(business_id: str = DEFAULT_BUSINESS_ID) -> Dict[str, Any]
         "order_count": get_collection("orders").count_documents({"business_id": business_id}),
         "pending_orders": get_collection("orders").count_documents({"business_id": business_id, "status": "pending"}),
         "product_count": get_collection("products").count_documents({"business_id": business_id, "active": True}),
-        "support_open": get_collection("support_tickets").count_documents({"business_id": business_id, "status": {"$ne": "resolved"}}),
         "sales": summarize_sales(business_id, time_window="30d"),
         "health": get_business_health_metrics(business_id),
     }
@@ -711,55 +736,6 @@ def update_business_profile(
 
     get_collection("businesses").update_one({"business_id": business_id}, {"$set": update_fields}, upsert=False)
     return get_business_profile(business_id)
-
-
-def create_support_ticket(
-    *,
-    business_id: str = DEFAULT_BUSINESS_ID,
-    customer_phone: str,
-    issue: str,
-    order_id: Optional[str] = None,
-    preferred_contact: Optional[str] = None,
-) -> Dict[str, Any]:
-
-    category = "general"
-
-    issue_lower = issue.lower()
-
-    if any(x in issue_lower for x in ["late", "delay"]):
-        category = "delay"
-    elif any(x in issue_lower for x in ["wrong", "incorrect"]):
-        category = "wrong_item"
-    elif any(x in issue_lower for x in ["refund", "money"]):
-        category = "refund"
-
-    priority = "normal"
-    if category in ["wrong_item", "refund"]:
-        priority = "high"
-
-    document = {
-        "business_id": business_id,
-        "ticket_id": generate_id("support"),
-        "customer_phone": customer_phone,
-        "order_id": order_id,
-        "issue": issue.strip(),
-        "category": category,
-        "priority": priority,
-        "status": "open",
-        "created_at": utc_now(),
-        "updated_at": utc_now(),
-    }
-
-    get_collection("support_tickets").insert_one(document)
-
-    _notify_vendor_support_ticket(document, business_id=business_id)
-
-    return {
-        "ticket_id": document["ticket_id"],
-        "category": category,
-        "priority": priority,
-        "status": document["status"],
-    }
 
 
 def create_promotion(
@@ -1152,6 +1128,10 @@ def _serialize_business(document: Optional[Dict[str, Any]]) -> Optional[Dict[str
         "support_details": document.get("support_details", ""),
         "policies": document.get("policies", ""),
         "delivery_info": document.get("delivery_info", ""),
+        "business_logic": document.get("business_logic", ""),
+        "sales_persona": document.get("sales_persona", ""),
+        "contract_terms_url": document.get("contract_terms_url", ""),
+        "default_offers": _normalize_default_offers(document.get("default_offers", [])),
         "broadcast_groups": document.get("broadcast_groups", []),
         "messaging_rate_limit_per_minute": int(document.get("messaging_rate_limit_per_minute", 30)),
         "automation_cooldown_minutes": int(document.get("automation_cooldown_minutes", 180)),
@@ -1261,88 +1241,40 @@ def _archive_deleted_business_identity(business_id: str) -> None:
     )
 
 
+def _normalize_default_offers(default_offers: Optional[List[Dict[str, Any]]]) -> List[Dict[str, Any]]:
+    offers: List[Dict[str, Any]] = []
+    for index, raw in enumerate(list(default_offers or []), start=1):
+        if not isinstance(raw, dict):
+            continue
+        title = str(raw.get("title") or raw.get("name") or "").strip()
+        scope = str(raw.get("scope_of_work") or raw.get("scope") or "").strip()
+        summary = str(raw.get("summary") or "").strip()
+        timeline = str(raw.get("timeline") or "").strip()
+        if not title and not scope:
+            continue
+        conditions = raw.get("conditions") or []
+        if isinstance(conditions, str):
+            normalized_conditions = [line.strip() for line in conditions.splitlines() if line.strip()]
+        else:
+            normalized_conditions = [str(item).strip() for item in conditions if str(item).strip()]
+        offers.append(
+            {
+                "offer_id": str(raw.get("offer_id") or generate_id("offer")),
+                "title": title or f"Default offer {index}",
+                "summary": summary,
+                "scope_of_work": scope or summary or title,
+                "price": float(raw.get("price") or 0.0),
+                "timeline": timeline,
+                "conditions": normalized_conditions,
+                "active": bool(raw.get("active", True)),
+            }
+        )
+    return offers
+
+
 def _vendor_contact_phone(business_id: str) -> str:
     profile = get_business_profile(business_id)
     selected = str(profile.get("contact_phone") or profile.get("vendor_phone") or "").strip()
     return normalize_phone(selected) if selected else ""
 
 
-def _notify_vendor_support_ticket(ticket: Dict[str, Any], business_id: str = DEFAULT_BUSINESS_ID) -> None:
-    vendor_phone = _vendor_contact_phone(business_id)
-    if not vendor_phone:
-        return
-    message = (
-        "Customer Support Ticket:\n"
-        f"Ticket ID: {ticket['ticket_id']}\n"
-        f"Customer: {ticket['customer_phone']}\n"
-        f"Issue: {ticket['issue']}\n"
-        f"Order ID: {ticket.get('order_id') or 'N/A'}"
-    )
-    try:
-        send_whatsapp_message(vendor_phone, message, from_number=get_business_profile(business_id).get("whatsapp_number"))
-    except Exception as exc:
-        print("Support ticket notification failed:", str(exc))
-        print(message)
-
-
-def format_offer_preview_legacy_removed(action: Dict[str, Any], style: str) -> str:
-    date = action.get("date") or "open-ended"
-    return style_text(
-        style,
-        f"Offer preview:\nProduct: {action['product']}\nOffer price: Rs {float(action['price']):.2f}\nUntil: {date}\nReply YES to execute or NO to cancel.",
-        f"Offer preview:\nProduct: {action['product']}\nOffer price: Rs {float(action['price']):.2f}\nUntil: {date}\nYES ayachal execute, NO ayachal cancel.",
-        f"ഓഫർ പ്രിവ്യൂ:\nProduct: {action['product']}\nOffer price: Rs {float(action['price']):.2f}\nUntil: {date}\nYES അയച്ചാൽ execute ചെയ്യും, NO അയച്ചാൽ cancel ചെയ്യും.",
-    )
-
-
-def notify_customer_order_update_legacy_removed(customer_phone: str, order: OrderRecord, style_hint: str = "english", business_id: str = DEFAULT_BUSINESS_ID) -> None:
-    message = style_text(
-        style_hint,
-        f"Your order {order.orderId} is now {order.status.replace('_', ' ')}.",
-        f"Ningalude order {order.orderId} ippo {status_phrase(order.status, 'manglish')} aanu.",
-        f"നിങ്ങളുടെ order {order.orderId} ഇപ്പോൾ {status_phrase(order.status, 'malayalam')} ആണ്.",
-    )
-    try:
-        send_whatsapp_message(customer_phone, message, from_number=get_business_profile(business_id).get("whatsapp_number"))
-    except Exception as exc:
-        _log_vendor("customer_notification_failed", customer_phone=customer_phone, order_id=order.orderId, error=str(exc))
-
-
-def generate_vendor_acknowledgement_legacy_removed(order: OrderRecord, style: str, status: str) -> str:
-    human_status = status.replace("_", " ")
-    return style_text(
-        style,
-        f"Order {order.orderId} updated to {human_status}.",
-        f"Order {order.orderId} {human_status} ayi update cheythu.",
-        f"Order {order.orderId} {status_phrase(status, 'malayalam')} ആയി update ചെയ്തു.",
-    )
-
-
-def _notify_vendor_support_ticket_legacy_removed(ticket: Dict[str, Any], business_id: str = DEFAULT_BUSINESS_ID) -> None:
-    vendor_phone = _vendor_contact_phone(business_id)
-    if not vendor_phone:
-        return
-    style = contact_style(vendor_phone, business_id)
-    message = style_text(
-        style,
-        "Customer Support Ticket:\n"
-        f"Ticket ID: {ticket['ticket_id']}\n"
-        f"Customer: {ticket['customer_phone']}\n"
-        f"Issue: {ticket['issue']}\n"
-        f"Order ID: {ticket.get('order_id') or 'N/A'}",
-        "Customer support ticket:\n"
-        f"Ticket ID: {ticket['ticket_id']}\n"
-        f"Customer: {ticket['customer_phone']}\n"
-        f"Issue: {ticket['issue']}\n"
-        f"Order ID: {ticket.get('order_id') or 'N/A'}",
-        "കസ്റ്റമർ സപ്പോർട്ട് ടിക്കറ്റ്:\n"
-        f"Ticket ID: {ticket['ticket_id']}\n"
-        f"Customer: {ticket['customer_phone']}\n"
-        f"Issue: {ticket['issue']}\n"
-        f"Order ID: {ticket.get('order_id') or 'N/A'}",
-    )
-    try:
-        send_whatsapp_message(vendor_phone, message, from_number=get_business_profile(business_id).get("whatsapp_number"), business_id=business_id, notification_type="support_ticket_notification", metadata={"ticket_id": ticket.get("ticket_id")})
-    except Exception as exc:
-        print("Support ticket notification failed:", str(exc))
-        print(message)

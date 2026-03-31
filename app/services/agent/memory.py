@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection, utc_now
 from app.services.agent.learning import get_learning_profile, recent_events, tokenize
 from app.services.agent.prompts import summarize_memory_payload
+from app.services.agent.session import get_sales_session, persist_sales_session, summarize_sales_session
 from app.services.agent.semantic_memory import remember, retrieve, summarize_for_prompt
 from app.services.intelligence.analytics import get_business_metrics
 from app.services.intelligence.customer_profile import get_customer_profile
@@ -22,22 +23,22 @@ DEFAULT_STATE = {
     "lastLanguage": "english",
     "lastMessage": "",
     "workflow": {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""},
-    "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "terms": {}, "updated_at": None},
+    "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None},
     "customer_summary": "",
     "intent_history": [],
     "uncertainty": {"score": 0.0, "reason": ""},
     "last_agreement_id": "",
     "last_contractor_phone": "",
-    "open_ticket_id": "",
     "goal_tracking": {"goal_type": "", "goal_text": "", "status": "idle", "current_plan": [], "completed_steps": [], "progress_score": 0.0, "last_updated_at": None},
     "feedback": {"sentiment": "neutral", "score": 0.0},
+    "sales_session": {},
     "last_reflection": {},
     "last_tool_gap": {},
     "tool_failures": {},
     "memory_version": 4,
     "runtime_state": {
         "workflow": {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""},
-        "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "terms": {}, "updated_at": None},
+        "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None},
         "goal": {"goal_type": "", "goal_text": "", "status": "idle", "current_plan": [], "completed_steps": [], "progress_score": 0.0, "last_updated_at": None},
         "pending_actions": [],
     },
@@ -53,11 +54,13 @@ def get_state(phone: str, business_id: str = DEFAULT_BUSINESS_ID) -> Dict[str, A
     state["workflow"] = dict(state.get("workflow") or DEFAULT_STATE["workflow"])
     state["agreement_context"] = dict(state.get("agreement_context") or DEFAULT_STATE["agreement_context"])
     state["goal_tracking"] = dict(state.get("goal_tracking") or DEFAULT_STATE["goal_tracking"])
+    state["sales_session"] = summarize_sales_session(get_sales_session(phone, business_id))
     state["runtime_state"] = {
         "workflow": dict(state.get("workflow") or {}),
         "agreement_context": dict(state.get("agreement_context") or {}),
         "goal": dict(state.get("goal_tracking") or {}),
         "pending_actions": list(state.get("runtime_state", {}).get("pending_actions") or []),
+        "sales_session": dict(state.get("sales_session") or {}),
     }
     return state
 
@@ -84,13 +87,23 @@ def build_memory_bundle(phone: str, business_id: str, state: Dict[str, Any], sty
     automation_rows = list(get_collection("automation_log").find({"business_id": business_id, "phone": phone}).sort("created_at", -1).limit(4))
     return summarize_memory_payload(history=history[-8:], summary=summary, profile=profile, learning=learning, state=state) | {
         "recent_events": [_serialize_event(row) for row in events],
-        "business": {"name": business.get("name"), "type": business.get("business_type"), "support_details": business.get("support_details")},
+        "business": {
+            "name": business.get("name"),
+            "type": business.get("business_type"),
+            "description": business.get("description"),
+            "business_logic": business.get("business_logic"),
+            "sales_persona": business.get("sales_persona"),
+            "policies": business.get("policies"),
+            "contract_terms_url": business.get("contract_terms_url"),
+            "default_offers": business.get("default_offers", []),
+        },
         "semantic_context": summarize_for_prompt(semantic_rows),
         "automation": {"recent_messages": [_serialize_event(row) for row in automation_rows]},
         "business_insights": generate_insights(business_id)[:3],
         "performance_metrics": get_business_metrics(business_id).get("performance", {}),
         "goal_tracking": state.get("goal_tracking", {}),
         "feedback": state.get("feedback", {}),
+        "sales_session": summarize_sales_session(state.get("sales_session") or {}),
         "style": style,
     }
 
@@ -115,6 +128,7 @@ def persist_state(phone: str, business_id: str, state: Dict[str, Any], role: str
         "agreement_context": dict(state.get("agreement_context") or {}),
         "goal": dict(state.get("goal_tracking") or {}),
         "pending_actions": list((state.get("runtime_state") or {}).get("pending_actions") or []),
+        "sales_session": dict(state.get("sales_session") or {}),
     }
     sanitized = {
         "business_id": business_id,
@@ -130,9 +144,9 @@ def persist_state(phone: str, business_id: str, state: Dict[str, Any], role: str
         "uncertainty": state.get("uncertainty", {}),
         "last_agreement_id": state.get("last_agreement_id", ""),
         "last_contractor_phone": state.get("last_contractor_phone", ""),
-        "open_ticket_id": state.get("open_ticket_id", ""),
         "goal_tracking": state.get("goal_tracking", {}),
         "feedback": state.get("feedback", {}),
+        "sales_session": state.get("sales_session", {}),
         "last_reflection": state.get("last_reflection", {}),
         "last_tool_gap": state.get("last_tool_gap", {}),
         "tool_failures": state.get("tool_failures", {}),
@@ -141,6 +155,11 @@ def persist_state(phone: str, business_id: str, state: Dict[str, Any], role: str
         "updated_at": utc_now(),
     }
     get_collection("conversation_state").update_one({"business_id": business_id, "phone": phone}, {"$set": sanitized}, upsert=True)
+    sales_session = dict(state.get("sales_session") or {})
+    if sales_session:
+        sales_session.setdefault("business_id", business_id)
+        sales_session.setdefault("client_phone", phone)
+        persist_sales_session(sales_session)
 
 
 def note_intent(phone: str, business_id: str, state: Dict[str, Any], intent: str, confidence: float) -> None:
@@ -191,9 +210,9 @@ def update_goal_tracking(
         tracking["current_plan"] = [step for step in list(tracking.get("current_plan") or []) if str(step.get("action") or "") != action]
         total = len(tracking["completed_steps"]) + len(tracking["current_plan"])
         tracking["progress_score"] = round(len(tracking["completed_steps"]) / total, 4) if total else 1.0
-    if state.get("last_agreement_id") and (state.get("workflow") or {}).get("stage") in {"agreement_confirmation", "post_agreement"}:
+    if state.get("last_agreement_id") and (state.get("workflow") or {}).get("stage") in {"agreed", "confirmation_pending", "signed"}:
         tracking["status"] = "active"
-    if observation and observation.get("tool") == "confirm_agreement" and observation.get("ok"):
+    if observation and observation.get("tool") == "finalize_contract" and observation.get("ok"):
         tracking["status"] = "completed"
     tracking["last_updated_at"] = utc_now().isoformat()
     return tracking
@@ -240,12 +259,14 @@ def _semantic_query(state: Dict[str, Any], summary: Dict[str, Any], learning: Di
 def _goal_text(intent: str, user_message: str) -> str:
     templates = {
         "general": "Understand the service request before drafting terms.",
-        "discovery": "Capture scope and create a draft agreement.",
-        "contractor_approval": "Get explicit contractor approval on the draft.",
+        "discovery": "Answer questions, qualify the lead, and move toward a viable offer.",
+        "draft_created": "Prepare the best initial offer for provider review.",
+        "pending_contractor": "Wait for explicit service-provider approval before presenting terms.",
+        "contractor_approved": "The provider approved the current offer. Present it clearly and handle objections.",
         "negotiation": "Revise terms safely until both sides align.",
-        "agreement_confirmation": "Capture proof of agreement or contract confirmation.",
-        "followup": "Schedule a follow-up without losing context.",
+        "agreed": "Move the aligned deal into signing with the external contract link.",
+        "confirmation_pending": "Get the agreement signed and confirmed.",
+        "followup": "Nudge the lead without losing momentum or context.",
         "post_agreement": "Support post-agreement communication.",
-        "support": "Resolve the issue and protect the agreement flow.",
     }
     return templates.get(intent, user_message[:200] or "Assist the conversation effectively.")

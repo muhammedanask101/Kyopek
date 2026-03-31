@@ -25,17 +25,16 @@ ROLE_VENDOR = "vendor"
 ALLOWED_ROLES = {ROLE_SUPERADMIN, ROLE_BUSINESS_ADMIN, ROLE_VENDOR}
 
 PLAN_FEATURES = {
-    "basic": {"orders", "catalog", "settings", "onboarding", "subscription"},
-    "pro": {"orders", "catalog", "settings", "onboarding", "subscription", "analytics", "performance"},
+    "basic": {"agreements", "settings", "onboarding", "subscription"},
+    "pro": {"agreements", "settings", "onboarding", "subscription", "analytics", "performance"},
     "enterprise": {
-        "orders",
-        "catalog",
+        "agreements",
         "settings",
         "onboarding",
         "subscription",
         "analytics",
         "performance",
-        "vendors",
+        "contractors",
         "activity_logs",
     },
 }
@@ -111,27 +110,39 @@ def seed_auth_entities() -> None:
     )
     admin_password = os.getenv("SUPERADMIN_PASSWORD", "").strip() or os.getenv("MANAGER_PASSWORD", "").strip()
     if admin_email and admin_password:
-        now = utc_now()
-        existing = users.find_one({"email": admin_email})
-        password_hash = hash_password(admin_password)
-        if existing and str(existing.get("password_hash") or "").startswith("$2"):
-            password_hash = str(existing["password_hash"])
-        users.update_one(
-            {"email": admin_email},
-            {
-                "$set": {
-                    "email": admin_email,
-                    "name": "Platform Superadmin",
-                    "role": ROLE_SUPERADMIN,
-                    "business_id": None,
-                    "active": True,
-                    "password_hash": password_hash,
-                    "updated_at": now,
-                },
-                "$setOnInsert": {"created_at": now},
+        upsert_superadmin_user(email=admin_email, password=admin_password, name="Platform Superadmin", rotate_password=False)
+
+
+def upsert_superadmin_user(*, email: str, password: str, name: str = "Platform Superadmin", rotate_password: bool = True) -> dict[str, Any]:
+    normalized_email = email.strip().lower()
+    if not normalized_email or not password.strip():
+        raise ValueError("Superadmin email and password are required.")
+    users = get_collection("users")
+    now = utc_now()
+    existing = users.find_one({"email": normalized_email})
+    password_hash = hash_password(password)
+    if existing and not rotate_password and str(existing.get("password_hash") or "").startswith("$2"):
+        password_hash = str(existing["password_hash"])
+    users.update_one(
+        {"email": normalized_email},
+        {
+            "$set": {
+                "email": normalized_email,
+                "name": name.strip() or "Platform Superadmin",
+                "role": ROLE_SUPERADMIN,
+                "business_id": None,
+                "active": True,
+                "password_hash": password_hash,
+                "updated_at": now,
             },
-            upsert=True,
-        )
+            "$setOnInsert": {"created_at": now},
+        },
+        upsert=True,
+    )
+    document = users.find_one({"email": normalized_email, "active": True})
+    if not document:
+        raise RuntimeError("Failed to persist superadmin user.")
+    return _serialize_user(document)
 
 
 def _serialize_user(document: dict[str, Any]) -> dict[str, Any]:

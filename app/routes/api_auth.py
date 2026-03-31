@@ -37,6 +37,10 @@ class SignupRequest(BaseModel):
     business_type: str = "retail"
     phone: str = ""
     whatsapp_number: str = ""
+    address: str = ""
+    description: str = ""
+    support_details: str = ""
+    policies: str = ""
     plan: str = "basic"
 
 
@@ -77,6 +81,10 @@ def signup(payload: SignupRequest, response: Response) -> dict:
             "vendor_phone": payload.phone or payload.whatsapp_number,
             "contact_phone": payload.phone or payload.whatsapp_number,
             "whatsapp_number": payload.whatsapp_number or payload.phone,
+            "address": payload.address,
+            "description": payload.description,
+            "support_details": payload.support_details,
+            "policies": payload.policies,
             "plan": payload.plan,
             "subscription_status": "trialing",
         }

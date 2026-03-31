@@ -6,6 +6,7 @@ from typing import Any, Dict, List
 from app.services.agent.localization import contact_reply_prompt
 from app.services.agent.planner import choose_next_action
 from app.services.agent.policy import analyze_message, build_strategy, select_cost_tier
+from app.services.agent.responder import compose_agent_reply
 from app.services.agent.reflection import reflect_step, summarize_run
 from app.services.agent.tools import execute_tool, is_useful_tool_observation
 from app.services.agent.types import AgentRunResult, PlannerDecision, ToolObservation
@@ -14,7 +15,7 @@ from app.services.agent.memory import update_goal_tracking
 
 
 MAX_STEPS = 4
-INTERNAL_TOOLS = {"inspect_customer_context", "inspect_support_context", "inspect_business_context", "inspect_memory_context"}
+INTERNAL_TOOLS = {"inspect_customer_context", "inspect_business_context", "inspect_memory_context"}
 
 
 def _log_main_agent(event: str, **details: Any) -> None:
@@ -52,7 +53,18 @@ def _run_agent_sync(user_message: str, user: Dict[str, Any], state: Dict[str, An
         decisions.append(decision)
         working_state["goal_tracking"] = update_goal_tracking(working_state, intent=analysis["intent"], user_message=user_message, decision={"plan_steps": decision.plan_steps, "goal": decision.goal})
         if decision.action == "respond":
-            final_reply = decision.message or "Please share the missing agreement details."
+            fallback = decision.message or _fallback_reply(working_state, style)
+            final_reply = compose_agent_reply(
+                user_message=user_message,
+                user=user,
+                state=working_state,
+                memory_payload=working_memory,
+                analysis=analysis,
+                strategy=strategy,
+                style=style,
+                fallback=fallback,
+                decision={"action": decision.action, "arguments": decision.arguments, "message": decision.message, "rationale": decision.rationale},
+            )
             break
         valid, error = validate_action(decision.action, decision.arguments)
         if not valid:
@@ -71,13 +83,45 @@ def _run_agent_sync(user_message: str, user: Dict[str, Any], state: Dict[str, An
         if decision.action in INTERNAL_TOOLS:
             continue
         if not is_useful_tool_observation(observation):
-            final_reply = "Please share one more detail so I can continue the agreement flow."
+            final_reply = compose_agent_reply(
+                user_message=user_message,
+                user=user,
+                state=working_state,
+                memory_payload=working_memory,
+                analysis=analysis,
+                strategy=strategy,
+                style=style,
+                fallback="Please share one more detail so I can continue the agreement flow.",
+                decision={"action": decision.action, "arguments": decision.arguments, "message": decision.message, "rationale": decision.rationale},
+                observation={"tool": observation.tool, "ok": observation.ok, "message": observation.message, "error": observation.error, "data": observation.data},
+            )
             break
         if _made_progress(decision.action, before_state, working_state, observation):
-            final_reply = observation.message
+            fallback = observation.message or _fallback_reply(working_state, style)
+            final_reply = compose_agent_reply(
+                user_message=user_message,
+                user=user,
+                state=working_state,
+                memory_payload=working_memory,
+                analysis=analysis,
+                strategy=strategy,
+                style=style,
+                fallback=fallback,
+                decision={"action": decision.action, "arguments": decision.arguments, "message": decision.message, "rationale": decision.rationale},
+                observation={"tool": observation.tool, "ok": observation.ok, "message": observation.message, "error": observation.error, "data": observation.data},
+            )
             break
     if not final_reply:
-        final_reply = contact_reply_prompt(style)
+        final_reply = compose_agent_reply(
+            user_message=user_message,
+            user=user,
+            state=working_state,
+            memory_payload=working_memory,
+            analysis=analysis,
+            strategy=strategy,
+            style=style,
+            fallback=contact_reply_prompt(style),
+        )
     working_state["uncertainty"] = {"score": analysis.get("uncertainty", 0.0), "reason": decisions[-1].rationale if decisions else ""}
     run_summary = summarize_run(reflections=reflections, final_reply=final_reply, state=working_state)
     _log_main_agent("run_complete", phone=user.get("phone"), intent=analysis.get("intent"), steps=len(decisions), failures=run_summary.get("failures"))
@@ -107,10 +151,20 @@ def _merge_state_patch(state: Dict[str, Any], patch: Dict[str, Any]) -> None:
     for key, value in (patch or {}).items():
         if isinstance(value, dict) and isinstance(state.get(key), dict):
             merged = dict(state[key])
-            merged.update(value)
+            _merge_nested_dict(merged, value)
             state[key] = merged
         else:
             state[key] = value
+
+
+def _merge_nested_dict(base: Dict[str, Any], patch: Dict[str, Any]) -> None:
+    for key, value in (patch or {}).items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            nested = dict(base[key])
+            _merge_nested_dict(nested, value)
+            base[key] = nested
+        else:
+            base[key] = value
 
 
 def _progress_snapshot(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -119,12 +173,22 @@ def _progress_snapshot(state: Dict[str, Any]) -> Dict[str, Any]:
         "agreement_context": dict(state.get("agreement_context") or {}),
         "last_agreement_id": state.get("last_agreement_id", ""),
         "last_contractor_phone": state.get("last_contractor_phone", ""),
-        "open_ticket_id": state.get("open_ticket_id", ""),
     }
 
 
 def _made_progress(action: str, before: Dict[str, Any], after_state: Dict[str, Any], observation: ToolObservation) -> bool:
-    if action in {"create_agreement_draft", "send_to_contractor_for_approval", "update_agreement_terms", "record_negotiation_event", "confirm_agreement", "generate_contract_link", "schedule_followup"}:
+    if "customer_visible" in observation.data:
+        return bool(observation.data.get("customer_visible"))
+    if action in {"create_agreement_draft", "send_to_contractor_for_approval", "contractor_approve", "update_agreement_terms", "record_negotiation_event", "confirm_agreement", "finalize_contract", "schedule_followup"}:
         if observation.data:
             return True
     return before != _progress_snapshot(after_state)
+
+
+def _fallback_reply(state: Dict[str, Any], style: str) -> str:
+    focus = str((state.get("sales_session") or {}).get("current_focus") or "")
+    if focus == "consult_provider":
+        return "I’m checking this with the service provider and I’ll update you as soon as I have the confirmed answer."
+    if focus == "signing":
+        return "We’re aligned on the offer. Once the contract is signed, I’ll confirm everything here."
+    return contact_reply_prompt(style)

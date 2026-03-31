@@ -40,16 +40,15 @@ def get_learning_profile(phone: str, business_id: str = DEFAULT_BUSINESS_ID) -> 
         "phone": phone,
         "intent_patterns": {},
         "status_patterns": {},
-        "product_interest": {},
+        "scope_interest": {},
         "tool_success": {},
         "tool_reward": {},
         "click_signals": {},
         "feedback_signals": {"positive": 0, "negative": 0, "neutral": 0},
-        "recommendation_stats": {},
         "policy_state": {"risk": 0.0, "autonomy": 0.5},
         "preference_terms": [],
         "last_intent": "",
-        "last_order_signal_at": None,
+        "last_agreement_signal_at": None,
         "updated_at": utc_now(),
     }
 
@@ -80,11 +79,6 @@ def update_learning_profile(
         for token in features["tokens"][:10]:
             inc[f"status_patterns.{vendor_status}.{token}"] = 1
 
-    for product in products or []:
-        inc[f"product_interest.{product}"] = 1
-        if tool_name in {"search_catalog", "get_product_details", "recommend_products", "manage_cart"}:
-            inc[f"click_signals.{product}"] = 1
-
     if tool_name:
         inc[f"tool_success.{tool_name}.attempts"] = 1
         if tool_ok:
@@ -93,8 +87,8 @@ def update_learning_profile(
         else:
             inc[f"tool_reward.{tool_name}"] = -1
 
-    if inferred_intent in {"checkout", "cart"}:
-        update["last_order_signal_at"] = utc_now()
+    if inferred_intent in {"discovery", "negotiation", "agreed", "confirmation_pending"}:
+        update["last_agreement_signal_at"] = utc_now()
 
     get_collection("customer_learning").update_one(
         {"business_id": business_id, "phone": phone},
@@ -156,29 +150,6 @@ def record_feedback_signal(phone: str, business_id: str, *, sentiment: str, scor
         upsert=True,
     )
     record_event("feedback_signal", business_id=business_id, phone=phone, payload={"sentiment": sentiment, "score": score})
-
-
-def record_recommendation_feedback(
-    phone: str,
-    business_id: str,
-    *,
-    product_name: str,
-    event: str,
-) -> None:
-    if not product_name:
-        return
-    increments = {
-        "shown": {"shown": 1},
-        "clicked": {"clicked": 1},
-        "ordered": {"ordered": 1},
-    }.get(event, {"shown": 1})
-    inc = {f"recommendation_stats.{product_name}.{key}": value for key, value in increments.items()}
-    get_collection("customer_learning").update_one(
-        {"business_id": business_id, "phone": phone},
-        {"$inc": inc, "$set": {"updated_at": utc_now()}},
-        upsert=True,
-    )
-    record_event("recommendation_feedback", business_id=business_id, phone=phone, payload={"product": product_name, "event": event})
 
 
 def record_event(

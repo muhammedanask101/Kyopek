@@ -11,7 +11,6 @@ from app.services.intelligence.customer_profile import get_segment_snapshot
 def get_business_metrics(business_id: str) -> Dict[str, Any]:
     agreements = list(get_collection("agreements").find({"business_id": business_id}))
     customers = list(get_collection("customer_profiles").find({"business_id": business_id}))
-    tickets = list(get_collection("support_tickets").find({"business_id": business_id}))
     runs = list(get_collection("automation_runs").find({"business_id": business_id}).sort("created_at", -1).limit(200))
     leads = max(
         len({str(row.get("client_phone") or "") for row in agreements if row.get("client_phone")}),
@@ -22,13 +21,12 @@ def get_business_metrics(business_id: str) -> Dict[str, Any]:
     total_agreements = len(agreements)
     total_value = sum(_agreement_value(row) for row in agreements)
     avg_agreement_value = total_value / total_agreements if total_agreements else 0.0
-    open_tickets = sum(1 for ticket in tickets if ticket.get("status") != "resolved")
     repeat_customers = _repeat_customer_rate(agreements)
     automation_success_rate = _automation_success_rate(runs)
     value_per_customer = total_value / max(len(customers), 1) if customers else 0.0
-    agreement_conversion_rate = sum(1 for row in agreements if row.get("status") in {"agreed", "contract_sent", "signed"}) / max(leads, 1)
+    agreement_conversion_rate = sum(1 for row in agreements if row.get("state") in {"agreed", "confirmation_pending", "signed"}) / max(leads, 1)
     negotiated = [row for row in agreements if int(row.get("negotiation_rounds") or 0) > 0]
-    negotiation_success_rate = sum(1 for row in negotiated if row.get("status") in {"agreed", "contract_sent", "signed"}) / max(len(negotiated), 1)
+    negotiation_success_rate = sum(1 for row in negotiated if row.get("state") in {"agreed", "confirmation_pending", "signed"}) / max(len(negotiated), 1)
 
     performance = {
         "agreement_conversion_rate": round(agreement_conversion_rate, 4),
@@ -45,14 +43,26 @@ def get_business_metrics(business_id: str) -> Dict[str, Any]:
         "total_value": round(total_value, 2),
         "avg_agreement_value": round(avg_agreement_value, 2),
         "total_customers": len(customers),
-        "open_tickets": open_tickets,
         "segment_snapshot": get_segment_snapshot(business_id),
         "performance": performance | _performance_metrics(business_id),
     }
 
 
-def get_top_products(business_id: str, *, time_window_days: int | None = None) -> List[Dict[str, Any]]:
-    return []
+def get_scope_distribution(business_id: str, *, time_window_days: int | None = None) -> List[Dict[str, Any]]:
+    query: Dict[str, Any] = {"business_id": business_id}
+    if time_window_days is not None:
+        query["created_at"] = {"$gte": utc_now() - timedelta(days=max(1, int(time_window_days)))}
+    agreements = list(get_collection("agreements").find(query))
+    versions = {
+        str(row.get("agreement_id") or ""): row
+        for row in get_collection("agreement_versions").find({"agreement_id": {"$in": [row.get("agreement_id") for row in agreements if row.get("agreement_id")]}}).sort("version_number", -1)
+    }
+    counts = Counter()
+    for agreement in agreements:
+        scope = str((versions.get(str(agreement.get("agreement_id") or ""), {}).get("terms") or {}).get("scope_of_work") or "").strip()
+        if scope:
+            counts[scope[:80]] += 1
+    return [{"scope": scope, "count": count} for scope, count in counts.most_common(8)]
 
 
 def _performance_metrics(business_id: str) -> Dict[str, Any]:
@@ -68,7 +78,6 @@ def _performance_metrics(business_id: str) -> Dict[str, Any]:
         "agent_runs": int(aggregated.get("agent_runs", 0.0)),
         "goals_completed": int(aggregated.get("goal_completed", 0.0)),
         "agreement_completion_rate": round(float(aggregated.get("agreement_completion", 0.0)) / agent_runs, 4),
-        "support_handled": int(aggregated.get("support_handled", 0.0)),
         "avg_uncertainty": round(float(aggregated.get("agent_uncertainty", 0.0)) / agent_runs, 4),
         "latest": {
             key: round(value, 4)

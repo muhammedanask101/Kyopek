@@ -6,11 +6,13 @@ from pydantic import BaseModel, Field
 
 
 AgreementStatus = Literal[
-    "draft",
+    "discovery",
+    "draft_created",
     "pending_contractor",
+    "contractor_approved",
     "negotiation",
     "agreed",
-    "contract_sent",
+    "confirmation_pending",
     "signed",
     "expired",
 ]

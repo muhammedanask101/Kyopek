@@ -87,15 +87,30 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     updated_state["lastLanguage"] = style
     updated_state["lastMessage"] = message
     if pre_analysis.get("explicit_cancel") and (state.get("workflow") or {}).get("name") == "agreement_lifecycle":
-        updated_state["workflow"] = {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""}
-        updated_state["agreement_context"] = {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "terms": {}, "updated_at": updated_state.get("agreement_context", {}).get("updated_at")}
         updated_state["goal_tracking"] = {
             **(updated_state.get("goal_tracking") or {}),
-            "status": "cancelled",
-            "current_plan": [],
+            "status": "paused",
+        }
+        updated_state["sales_session"] = {
+            **(updated_state.get("sales_session") or {}),
+            "status": "paused",
+            "current_focus": "followup" if pre_analysis.get("revives_conversation") else "qualify",
+            "meta": {
+                **((updated_state.get("sales_session") or {}).get("meta") or {}),
+                "revived_after_cancel": bool(pre_analysis.get("revives_conversation")),
+            },
         }
     feedback = infer_feedback_signal(message)
     updated_state["feedback"] = feedback
+    updated_state["sales_session"] = {
+        **(updated_state.get("sales_session") or {}),
+        "meta": {
+            **((updated_state.get("sales_session") or {}).get("meta") or {}),
+            "last_user_role": str(user.get("role") or "customer"),
+            "last_user_message": message,
+            "last_agent_reply": result.reply,
+        },
+    }
     note_intent(user["phone"], business_id, updated_state, result.intent, float(result.metrics.get("analysis_confidence") or 0.0))
     persist_state(user["phone"], business_id, updated_state, user["role"])
 
@@ -137,10 +152,8 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
         metrics=result.metrics,
         goal_tracking=updated_state.get("goal_tracking", {}),
     )
-    if updated_state.get("last_agreement_id") and (updated_state.get("workflow") or {}).get("stage") == "post_agreement":
+    if updated_state.get("last_agreement_id") and (updated_state.get("workflow") or {}).get("stage") == "signed":
         record_metric(business_id, metric="agreement_completion", dimensions={"phone": user["phone"]})
-    if result.intent == "support":
-        record_metric(business_id, metric="support_handled", dimensions={"phone": user["phone"]})
     log_agent_trace(
         business_id=business_id,
         phone=user["phone"],

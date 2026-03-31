@@ -39,21 +39,24 @@ def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
         return True, ""
     if action in {
         "inspect_customer_context",
-        "inspect_support_context",
         "inspect_business_context",
         "inspect_memory_context",
     }:
         return True, ""
     if action == "create_agreement_draft":
         payload = AgreementDraftPayload(**args)
-        if not payload.client_phone or not payload.contractor_phone:
-            return False, "create_agreement_draft requires client_phone and contractor_phone"
+        if not payload.client_phone:
+            return False, "create_agreement_draft requires client_phone"
         if not payload.terms.scope_of_work or not payload.terms.timeline:
             return False, "create_agreement_draft requires scope_of_work and timeline"
         return True, ""
     if action == "send_to_contractor_for_approval":
         if not str(args.get("agreement_id") or "").strip():
             return False, "send_to_contractor_for_approval.agreement_id is required"
+        return True, ""
+    if action == "contractor_approve":
+        if not str(args.get("agreement_id") or "").strip():
+            return False, "contractor_approve.agreement_id is required"
         return True, ""
     if action == "update_agreement_terms":
         payload = AgreementUpdatePayload(**args)
@@ -66,18 +69,16 @@ def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
         payload = NegotiationEventPayload(**args)
         if not payload.agreement_id or not payload.message:
             return False, "record_negotiation_event requires agreement_id and message"
-        if payload.sender not in {"client", "contractor", "agent"}:
+        if payload.sender not in {"client", "contractor", "vendor", "agent"}:
             return False, "record_negotiation_event.sender is invalid"
         return True, ""
     if action == "confirm_agreement":
         if not str(args.get("agreement_id") or "").strip():
             return False, "confirm_agreement.agreement_id is required"
-        if str(args.get("mode") or "proof").strip() not in {"proof", "contract"}:
-            return False, "confirm_agreement.mode is invalid"
         return True, ""
-    if action == "generate_contract_link":
+    if action == "finalize_contract":
         if not str(args.get("agreement_id") or "").strip():
-            return False, "generate_contract_link.agreement_id is required"
+            return False, "finalize_contract.agreement_id is required"
         return True, ""
     if action == "schedule_followup":
         if not str(args.get("agreement_id") or "").strip():
