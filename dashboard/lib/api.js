@@ -53,4 +53,8 @@ export async function logoutRequest(token) {
   return apiRequest("/api/auth/logout", { method: "POST", token });
 }
 
+export async function currentUserRequest(token) {
+  return apiRequest("/api/auth/me", { token });
+}
+
 export { apiBase };

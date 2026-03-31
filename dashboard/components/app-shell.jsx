@@ -1,27 +1,30 @@
 "use client";
 
+import clsx from "clsx";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import clsx from "clsx";
+import { useMemo, useState } from "react";
 
+import { ActionButton } from "@/components/ui";
 import { useAuthStore } from "@/lib/auth-store";
 
 const navByRole = {
   superadmin: [
-    { href: "/", label: "Overview" },
-    { href: "/businesses", label: "Businesses" },
-    { href: "/orders", label: "Orders" },
-    { href: "/analytics", label: "Analytics" },
-    { href: "/vendors", label: "Vendors" },
-    { href: "/activity", label: "Activity" },
-    { href: "/settings", label: "Settings" }
+    { href: "/overview", label: "Overview", blurb: "Platform health" },
+    { href: "/businesses", label: "Businesses", blurb: "Tenant setup" },
+    { href: "/agreements", label: "Agreements", blurb: "Deal flow" },
+    { href: "/vendors", label: "Contract Workers", blurb: "Approvals and queues" },
+    { href: "/analytics", label: "Analytics", blurb: "Volume and trends" },
+    { href: "/activity", label: "Activity", blurb: "Traces and events" },
+    { href: "/settings", label: "Settings", blurb: "Platform controls" }
   ],
   business_admin: [
-    { href: "/", label: "Overview" },
-    { href: "/orders", label: "Orders" },
-    { href: "/analytics", label: "Performance" },
-    { href: "/onboarding", label: "Onboarding" },
-    { href: "/settings", label: "Settings" }
+    { href: "/overview", label: "Overview", blurb: "Workspace pulse" },
+    { href: "/agreements", label: "Agreements", blurb: "Negotiation pipeline" },
+    { href: "/vendors", label: "Contract Workers", blurb: "Approval status" },
+    { href: "/analytics", label: "Performance", blurb: "Agreement analytics" },
+    { href: "/onboarding", label: "Onboarding", blurb: "Workspace setup" },
+    { href: "/settings", label: "Settings", blurb: "Business profile" }
   ]
 };
 
@@ -30,7 +33,9 @@ export default function AppShell({ children }) {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const nav = navByRole[user?.role] || navByRole.business_admin;
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const nav = useMemo(() => navByRole[user?.role] || navByRole.business_admin, [user?.role]);
 
   async function handleLogout() {
     await logout();
@@ -38,36 +43,71 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(175,77,31,0.17),_transparent_22%),radial-gradient(circle_at_top_right,_rgba(29,79,70,0.18),_transparent_24%),linear-gradient(180deg,_#f7efe4,_#edf3ef)] text-ink">
-      <div className="mx-auto grid min-h-screen max-w-7xl gap-6 px-4 py-4 lg:grid-cols-[280px_1fr]">
-        <aside className="rounded-[28px] border border-white/60 bg-white/70 p-5 shadow-panel backdrop-blur">
-          <div className="mb-8">
-            <div className="text-xs uppercase tracking-[0.28em] text-ink/45">WhatsApp Commerce OS</div>
-            <h1 className="mt-3 text-2xl font-semibold">{user?.role === "superadmin" ? "Superadmin" : "Business Console"}</h1>
-            <p className="mt-2 text-sm text-ink/60">{user?.email}</p>
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(183,106,58,0.18),_transparent_22%),radial-gradient(circle_at_top_right,_rgba(29,79,70,0.15),_transparent_28%),linear-gradient(180deg,_#f8f0e5,_#eef3ee)] text-ink">
+      <div className="mx-auto max-w-[1600px] px-4 py-4 md:px-6 md:py-6">
+        <div className="mb-4 flex items-center justify-between rounded-[28px] border border-white/70 bg-white/70 px-5 py-4 shadow-panel backdrop-blur lg:hidden">
+          <div>
+            <div className="text-[11px] uppercase tracking-[0.28em] text-ink/44">Agreement Workflow OS</div>
+            <div className="mt-1 text-lg font-semibold">{user?.role === "superadmin" ? "Superadmin Console" : "Contract Worker Workspace"}</div>
           </div>
-          <nav className="space-y-2">
-            {nav.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={clsx(
-                  "flex items-center justify-between rounded-2xl px-4 py-3 text-sm transition",
-                  pathname === item.href ? "bg-ink text-white" : "bg-sand/70 text-ink/80 hover:bg-white"
-                )}
-              >
-                <span>{item.label}</span>
-              </Link>
-            ))}
-          </nav>
           <button
-            onClick={handleLogout}
-            className="mt-8 w-full rounded-2xl border border-ink/15 bg-white px-4 py-3 text-sm font-medium text-ink transition hover:border-ember hover:text-ember"
+            type="button"
+            className="rounded-[16px] border border-ink/10 bg-white px-4 py-2 text-sm font-semibold"
+            onClick={() => setMobileOpen((state) => !state)}
           >
-            Sign out
+            {mobileOpen ? "Close" : "Menu"}
           </button>
-        </aside>
-        <main className="space-y-6">{children}</main>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-[300px_1fr] xl:grid-cols-[320px_1fr]">
+          <aside className={clsx("rounded-[32px] border border-white/70 bg-white/72 p-5 shadow-panel backdrop-blur lg:sticky lg:top-6 lg:block lg:h-[calc(100vh-3rem)] lg:overflow-y-auto", mobileOpen ? "block" : "hidden lg:block")}>
+            <div className="overflow-hidden rounded-[26px] bg-[linear-gradient(145deg,#1b2941,#243855)] px-5 py-5 text-white">
+              <div className="text-[11px] uppercase tracking-[0.32em] text-white/55">Agreement Workflow OS</div>
+              <h1 className="mt-3 text-2xl font-semibold tracking-[-0.03em]">{user?.role === "superadmin" ? "Superadmin Console" : "Contract Worker Workspace"}</h1>
+              <p className="mt-2 text-sm leading-6 text-white/72">{user?.email || "Signed-in session"}</p>
+              <div className="mt-4 inline-flex rounded-full border border-white/14 bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/72">
+                {user?.role === "superadmin" ? "Global control" : "Tenant scoped"}
+              </div>
+            </div>
+            <nav className="mt-6 space-y-2">
+              {nav.map((item) => {
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={clsx(
+                      "flex items-start justify-between gap-4 rounded-[22px] px-4 py-4 transition",
+                      active ? "bg-ink text-white shadow-[0_18px_45px_-24px_rgba(21,32,43,0.8)]" : "bg-transparent text-ink/82 hover:bg-white"
+                    )}
+                  >
+                    <div>
+                      <div className="text-sm font-semibold">{item.label}</div>
+                      <div className={clsx("mt-1 text-xs", active ? "text-white/62" : "text-ink/52")}>{item.blurb}</div>
+                    </div>
+                    <span className={clsx("mt-1 rounded-full px-2 py-1 text-[10px] uppercase tracking-[0.18em]", active ? "bg-white/10 text-white/70" : "bg-sand/70 text-ink/46")}>
+                      View
+                    </span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="mt-6 rounded-[24px] border border-ink/8 bg-sand/55 p-4">
+              <div className="text-sm font-semibold text-ink">Current mode</div>
+              <p className="mt-2 text-sm leading-6 text-ink/58">
+                {user?.role === "superadmin"
+                  ? "Monitor tenant rollout, business onboarding, agreement execution, and activity traces."
+                  : "Run your contract worker workspace across discovery, negotiation, confirmation, and signed agreements."}
+              </p>
+            </div>
+            <div className="mt-6">
+              <ActionButton className="w-full" onClick={handleLogout} tone="secondary" type="button">
+                Sign out
+              </ActionButton>
+            </div>
+          </aside>
+          <main className="min-w-0 space-y-6">{children}</main>
+        </div>
       </div>
     </div>
   );

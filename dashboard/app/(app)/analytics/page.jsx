@@ -1,42 +1,114 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 
-import { PageHeader, Panel, ProductChart, TrendChart } from "@/components/ui";
+import { Field, InlineNotice, MetricBarChart, MiniStat, PageHeader, Panel, TrendChart } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth-store";
 
 export default function AnalyticsPage() {
   const { accessToken, user } = useAuthStore();
   const isSuperadmin = user?.role === "superadmin";
+  const [selectedBusinessId, setSelectedBusinessId] = useState("");
+
+  const businessesQuery = useQuery({
+    queryKey: ["analytics-businesses"],
+    queryFn: () => apiRequest("/api/admin/businesses", { token: accessToken }),
+    enabled: isSuperadmin && !!accessToken
+  });
+
   const query = useQuery({
-    queryKey: ["analytics-page", isSuperadmin, user?.business_id],
-    queryFn: () => apiRequest(isSuperadmin ? "/api/admin/analytics" : "/api/business/performance", { token: accessToken }),
+    queryKey: ["analytics-page", isSuperadmin, user?.business_id, selectedBusinessId],
+    queryFn: () =>
+      apiRequest(
+        isSuperadmin ? (selectedBusinessId ? `/api/admin/analytics/${selectedBusinessId}` : "/api/admin/analytics") : "/api/business/performance",
+        { token: accessToken }
+      ),
     enabled: !!accessToken && !!user
   });
 
   const data = query.data || {};
+  const overview = data.overview || {};
+  const metrics = data.metrics || {};
+  const distributionSource = useMemo(() => {
+    if (isSuperadmin) {
+      return selectedBusinessId ? metrics.segment_snapshot?.segment_counts || {} : overview.agreement_status_breakdown || {};
+    }
+    return metrics.segment_snapshot?.segment_counts || {};
+  }, [isSuperadmin, metrics.segment_snapshot?.segment_counts, overview.agreement_status_breakdown, selectedBusinessId]);
+  const distributionRows = Object.entries(distributionSource).map(([name, count]) => ({ name, count: Number(count) || 0 }));
+  const volumeRows = data.agreement_volume_by_business || [];
 
   return (
     <>
       <PageHeader
         eyebrow="Analytics"
-        title={isSuperadmin ? "Platform analytics" : "Business performance analytics"}
-        description="Revenue, top products, and order trend visibility delivered entirely through API contracts."
+        title={isSuperadmin ? "Platform analytics and workflow velocity" : "Workspace performance analytics"}
+        description="Agreement volume, signature conversion, and workflow-state distribution from the live analytics endpoints."
+        action={
+          isSuperadmin ? (
+            <div className="min-w-[260px]">
+              <Field label="Analytics scope">
+                <select value={selectedBusinessId} onChange={(e) => setSelectedBusinessId(e.target.value)}>
+                  <option value="">Platform-wide</option>
+                  {(businessesQuery.data || []).map((business) => (
+                    <option key={business.business_id} value={business.business_id}>
+                      {business.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          ) : null
+        }
       />
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <Panel title="Trendline" subtitle="Revenue and order progression.">
-          <TrendChart data={data.order_trends || []} />
+      {query.error ? <InlineNotice tone="error">{query.error.message}</InlineNotice> : null}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {isSuperadmin ? (
+          <>
+            <MiniStat label="Businesses" value={overview.businesses || 0} />
+            <MiniStat label="Agreements" value={overview.agreements || 0} />
+            <MiniStat label="Signed" value={overview.signed_agreements || 0} />
+            <MiniStat label="Recent activity" value={overview.recent_activity_count || 0} />
+          </>
+        ) : (
+          <>
+            <MiniStat label="Total agreements" value={metrics.total_agreements || 0} />
+            <MiniStat label="Agreement conversion" value={formatPercent(metrics.agreement_conversion_rate)} />
+            <MiniStat label="Negotiation success" value={formatPercent(metrics.negotiation_success_rate)} />
+            <MiniStat label="Messages" value={metrics.total_messages || 0} />
+          </>
+        )}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[1.18fr_0.82fr]">
+        <Panel title="Agreement trendline" subtitle="Creation and signed outcomes over time.">
+          <TrendChart data={data.agreement_trends || []} />
         </Panel>
-        <Panel title="Top products" subtitle="Top sellers by quantity.">
-          <ProductChart data={data.top_products || []} />
+        <Panel
+          title={isSuperadmin && !selectedBusinessId ? "Platform workflow distribution" : "Current distribution"}
+          subtitle={isSuperadmin && !selectedBusinessId ? "Agreement state mix across the platform." : "Distribution from the selected business or workspace."}
+        >
+          <MetricBarChart data={distributionRows} xKey="name" barKey="count" color="#b76a3a" />
         </Panel>
       </div>
-      <Panel title="Metrics payload">
-        <pre className="overflow-auto rounded-2xl bg-dusk px-4 py-4 font-mono text-xs text-white">
-          {JSON.stringify(data.metrics || data.overview || {}, null, 2)}
+      {isSuperadmin && !selectedBusinessId ? (
+        <Panel title="Agreement volume by business" subtitle="The most active businesses by agreement count.">
+          <MetricBarChart data={volumeRows.map((row) => ({ name: row.business_id, count: row.agreements }))} xKey="name" barKey="count" color="#243855" />
+        </Panel>
+      ) : null}
+      <Panel title="Analytics payload" subtitle="Useful when validating the dashboard against the exact backend response.">
+        <pre className="max-h-[420px] overflow-auto rounded-[24px] bg-[#1d273c] px-4 py-4 text-xs leading-6 text-white/88">
+          {JSON.stringify(isSuperadmin && !selectedBusinessId ? overview : metrics, null, 2)}
         </pre>
       </Panel>
     </>
   );
+}
+
+function formatPercent(value) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return "0%";
+  }
+  return `${Math.round(Number(value) * 100)}%`;
 }

@@ -9,8 +9,7 @@ import { useAuthStore } from "@/lib/auth-store";
 export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
-  const [mode, setMode] = useState("credentials");
-  const [form, setForm] = useState({ email: "", password: "", admin_token: "" });
+  const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -19,12 +18,8 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     try {
-      if (mode === "token") {
-        await login({ admin_token: form.admin_token });
-      } else {
-        await login({ email: form.email, password: form.password });
-      }
-      router.replace("/");
+      const session = await login({ email: form.email, password: form.password });
+      router.replace("/overview");
     } catch (err) {
       setError(err.message || "Login failed.");
     } finally {
@@ -36,17 +31,16 @@ export default function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-[radial-gradient(circle_at_top,_rgba(29,79,70,0.22),_transparent_24%),linear-gradient(180deg,_#f7efe4,_#e8f2ed)] px-4">
       <div className="grid w-full max-w-5xl gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-[32px] border border-white/70 bg-white/30 p-8 text-ink shadow-panel backdrop-blur">
-          <div className="text-xs uppercase tracking-[0.28em] text-ink/45">Production Transition</div>
-          <h1 className="mt-4 max-w-xl text-5xl font-semibold leading-tight">Operate every tenant from one dashboard without leaving the API-first architecture.</h1>
+          <div className="text-xs uppercase tracking-[0.28em] text-ink/45">Workflow Control</div>
+          <h1 className="mt-4 max-w-xl text-5xl font-semibold leading-tight">Run contract worker deals, onboarding, and approvals from one control panel.</h1>
           <p className="mt-5 max-w-2xl text-base text-ink/65">
-            Superadmins manage businesses, revenue, vendors, and activity globally. Business admins get scoped access to orders,
-            catalog, onboarding, and settings through the same secure auth model.
+            Superadmins manage every workspace, plan, and live workflow queue globally. Contract worker workspaces stay tenant-scoped but run on the same agreement execution engine.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
-              "JWT access + refresh flow",
-              "Multi-tenant role enforcement",
-              "Onboarding and subscriptions"
+              "Email + password superadmin auth",
+              "Agreement workflow observability",
+              "Contract worker onboarding and plans"
             ].map((item) => (
               <div key={item} className="rounded-[24px] border border-white/80 bg-white/65 px-5 py-4 text-sm text-ink/78">
                 {item}
@@ -55,51 +49,31 @@ export default function LoginPage() {
           </div>
         </section>
         <section className="rounded-[32px] border border-white/70 bg-white/80 p-8 shadow-panel">
-          <div className="mb-6 flex gap-2 rounded-full bg-sand p-1 text-sm">
-            <button
-              className={`rounded-full px-4 py-2 ${mode === "credentials" ? "bg-ink text-white" : "text-ink/65"}`}
-              onClick={() => setMode("credentials")}
-              type="button"
-            >
-              Email login
-            </button>
-            <button
-              className={`rounded-full px-4 py-2 ${mode === "token" ? "bg-ink text-white" : "text-ink/65"}`}
-              onClick={() => setMode("token")}
-              type="button"
-            >
-              Legacy token
-            </button>
+          <div className="mb-6 rounded-[24px] border border-ink/10 bg-sand/55 px-4 py-4 text-sm text-ink/66">
+            Use seeded superadmin credentials or a contract worker workspace account created through onboarding.
           </div>
           <form className="space-y-4" onSubmit={handleSubmit}>
-            {mode === "credentials" ? (
-              <>
-                <div>
-                  <label className="mb-2 block text-sm text-ink/60">Email</label>
-                  <input value={form.email} onChange={(e) => setForm((state) => ({ ...state, email: e.target.value }))} required />
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm text-ink/60">Password</label>
-                  <input type="password" value={form.password} onChange={(e) => setForm((state) => ({ ...state, password: e.target.value }))} required />
-                </div>
-              </>
-            ) : (
-              <div>
-                <label className="mb-2 block text-sm text-ink/60">Admin token</label>
-                <input value={form.admin_token} onChange={(e) => setForm((state) => ({ ...state, admin_token: e.target.value }))} required />
-              </div>
-            )}
+            <div>
+              <label className="mb-2 block text-sm text-ink/60">Email</label>
+              <input value={form.email} onChange={(e) => setForm((state) => ({ ...state, email: e.target.value }))} required />
+            </div>
+            <div>
+              <label className="mb-2 block text-sm text-ink/60">Password</label>
+              <input type="password" value={form.password} onChange={(e) => setForm((state) => ({ ...state, password: e.target.value }))} required />
+            </div>
             {error ? <p className="rounded-2xl bg-[#fff3ef] px-4 py-3 text-sm text-ember">{error}</p> : null}
             <button className="w-full rounded-[20px] bg-ink px-4 py-3 text-sm font-semibold text-white" disabled={loading} type="submit">
               {loading ? "Signing in..." : "Continue"}
             </button>
           </form>
-          <p className="mt-5 text-sm text-ink/62">
-            New business owner?{" "}
-            <Link className="font-semibold text-ember" href="/signup">
-              Start onboarding
-            </Link>
-          </p>
+          <div className="mt-5 space-y-2 text-sm text-ink/62">
+            <p>
+              New contract worker?{" "}
+              <Link className="font-semibold text-ember" href="/contractor-onboarding">
+                Start onboarding
+              </Link>
+            </p>
+          </div>
         </section>
       </div>
     </main>

@@ -36,9 +36,10 @@ select {
   width: 100%;
   border-radius: 18px;
   border: 1px solid rgba(21, 32, 43, 0.12);
-  background: rgba(255, 255, 255, 0.88);
-  padding: 0.85rem 1rem;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0.9rem 1rem;
   outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
 input:focus,
@@ -48,6 +49,29 @@ select:focus {
   box-shadow: 0 0 0 4px rgba(175, 77, 31, 0.12);
 }
 
+textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
 button {
   cursor: pointer;
+}
+
+pre {
+  margin: 0;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(41, 51, 77, 0.22);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
 }
