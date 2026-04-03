@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app.api.contracts import success_response
@@ -26,11 +26,23 @@ from app.services.dashboard import (
     get_global_analytics,
     get_onboarding_state,
     get_usage_summary,
-    list_vendor_activity,
+    list_service_provider_activity,
     query_agreements,
     update_business_settings,
     update_business_with_context,
     update_onboarding_state,
+)
+from app.services.workspace import (
+    apply_change_order_decision,
+    apply_provider_decision,
+    export_workspace_client_brief,
+    get_workspace_client_brief,
+    get_workspace_conversation,
+    get_workspace_summary,
+    list_provider_reviews,
+    list_workspace_clients,
+    send_manual_message,
+    set_manual_override,
 )
 
 
@@ -42,6 +54,7 @@ class BusinessPayload(BaseModel):
     name: str = ""
     slug: str = ""
     whatsapp_number: str = ""
+    service_provider_phone: str = ""
     vendor_phone: str = ""
     business_type: str = "service"
     description: str = ""
@@ -71,6 +84,8 @@ class SettingsPayload(BaseModel):
     address: Optional[str] = None
     hours: Optional[str] = None
     contact_phone: Optional[str] = None
+    service_provider_phone: Optional[str] = None
+    vendor_phone: Optional[str] = None
     support_details: Optional[str] = None
     policies: Optional[str] = None
     delivery_info: Optional[str] = None
@@ -88,6 +103,25 @@ class OnboardingStepPayload(BaseModel):
     model_config = {"extra": "forbid"}
     step: str
     mark_complete: bool = False
+
+
+class ManualOverridePayload(BaseModel):
+    model_config = {"extra": "forbid"}
+    active: bool
+    note: str = ""
+
+
+class ManualMessagePayload(BaseModel):
+    model_config = {"extra": "forbid"}
+    body: str
+    keep_override: bool = True
+
+
+class ProviderDecisionPayload(BaseModel):
+    model_config = {"extra": "forbid"}
+    decision: str
+    message: str = ""
+    terms: Optional[dict] = None
 
 
 @router.get("/admin/overview")
@@ -171,7 +205,13 @@ def admin_business_analytics(business_id: str, user: dict = Depends(get_current_
 @router.get("/admin/vendors")
 def admin_vendors(business_id: str = Query(default=""), user: dict = Depends(get_current_api_user)) -> dict:
     require_roles(user, ROLE_SUPERADMIN)
-    return success_response(list_vendor_activity(business_id))
+    return success_response(list_service_provider_activity(business_id))
+
+
+@router.get("/admin/service-providers")
+def admin_service_providers(business_id: str = Query(default=""), user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_SUPERADMIN)
+    return success_response(list_service_provider_activity(business_id))
 
 
 @router.get("/admin/activity")
@@ -229,6 +269,123 @@ def business_settings(user: dict = Depends(get_current_api_user)) -> dict:
     return success_response(get_business_settings(business_id))
 
 
+@router.get("/business/workspace/summary")
+def business_workspace_summary(user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    return success_response(get_workspace_summary(business_id))
+
+
+@router.get("/business/clients")
+def business_clients(
+    search: str = Query(default=""),
+    user: dict = Depends(get_current_api_user),
+) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    return success_response(list_workspace_clients(business_id, search=search))
+
+
+@router.get("/business/clients/{phone}")
+def business_client_conversation(phone: str, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        payload = get_workspace_conversation(business_id, phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(payload)
+
+
+@router.get("/business/clients/{phone}/brief")
+def business_client_brief(phone: str, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        payload = get_workspace_client_brief(business_id, phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(payload)
+
+
+@router.get("/business/clients/{phone}/brief/download")
+def business_client_brief_download(phone: str, user: dict = Depends(get_current_api_user)) -> Response:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        payload = export_workspace_client_brief(business_id, phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    response = Response(content=str(payload.get("content") or ""), media_type="text/markdown", status_code=200)
+    response.headers["Content-Disposition"] = f'attachment; filename="{str(payload.get("filename") or "provider-brief.md")}"'
+    return response
+
+
+@router.post("/business/clients/{phone}/override")
+def business_client_override(phone: str, payload: ManualOverridePayload, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        result = set_manual_override(business_id, phone, active=payload.active, actor_email=str(user.get("email") or ""), note=payload.note)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(result)
+
+
+@router.post("/business/clients/{phone}/messages")
+def business_client_send_message(phone: str, payload: ManualMessagePayload, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        result = send_manual_message(business_id, phone, body=payload.body, actor_email=str(user.get("email") or ""), keep_override=payload.keep_override)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(result)
+
+
+@router.get("/business/provider-reviews")
+def business_provider_reviews(user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    return success_response(list_provider_reviews(business_id))
+
+
+@router.post("/business/agreements/{agreement_id}/provider-decision")
+def business_provider_decision(agreement_id: str, payload: ProviderDecisionPayload, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        result = apply_provider_decision(
+            business_id,
+            agreement_id,
+            decision=payload.decision,
+            actor_email=str(user.get("email") or ""),
+            message=payload.message,
+            terms=payload.terms,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(result)
+
+
+@router.post("/business/change-orders/{change_order_id}/decision")
+def business_change_order_decision(change_order_id: str, payload: ProviderDecisionPayload, user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    try:
+        result = apply_change_order_decision(
+            business_id,
+            change_order_id,
+            decision=payload.decision,
+            actor_email=str(user.get("email") or ""),
+            message=payload.message,
+            terms=payload.terms,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return success_response(result)
+
+
 @router.put("/business/settings")
 def business_update_settings(payload: SettingsPayload, user: dict = Depends(get_current_api_user)) -> dict:
     require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
@@ -247,7 +404,15 @@ def business_vendors(user: dict = Depends(get_current_api_user)) -> dict:
     require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
     require_feature_access(user, "contractors")
     business_id = ensure_business_scope(user, user.get("business_id"))
-    return success_response(list_vendor_activity(business_id))
+    return success_response(list_service_provider_activity(business_id))
+
+
+@router.get("/business/service-providers")
+def business_service_providers(user: dict = Depends(get_current_api_user)) -> dict:
+    require_roles(user, ROLE_BUSINESS_ADMIN, ROLE_SUPERADMIN)
+    require_feature_access(user, "contractors")
+    business_id = ensure_business_scope(user, user.get("business_id"))
+    return success_response(list_service_provider_activity(business_id))
 
 
 @router.get("/onboarding/status")

@@ -78,7 +78,7 @@ def signup(payload: SignupRequest, response: Response) -> dict:
         {
             "name": payload.business_name,
             "business_type": payload.business_type,
-            "vendor_phone": payload.phone or payload.whatsapp_number,
+            "service_provider_phone": payload.phone or payload.whatsapp_number,
             "contact_phone": payload.phone or payload.whatsapp_number,
             "whatsapp_number": payload.whatsapp_number or payload.phone,
             "address": payload.address,

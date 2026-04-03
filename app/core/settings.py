@@ -34,11 +34,13 @@ class Settings:
         self.session_cookie_domain = os.getenv("SESSION_COOKIE_DOMAIN", "").strip() or None
         self.openai_api_key = os.getenv("OPENAI_API_KEY", "").strip()
         self.openai_api_url = os.getenv("OPENAI_API_URL", "https://api.openai.com/v1/chat/completions").strip()
+        self.openai_audio_api_url = os.getenv("OPENAI_AUDIO_API_URL", "https://api.openai.com/v1/audio/transcriptions").strip()
         self.openai_models = {
             "cheap": os.getenv("OPENAI_CHEAP_MODEL", os.getenv("OPENAI_MODEL", "gpt-4.1-mini")).strip(),
             "balanced": os.getenv("OPENAI_BALANCED_MODEL", os.getenv("OPENAI_MODEL", "gpt-4.1-mini")).strip(),
             "strong": os.getenv("OPENAI_STRONG_MODEL", os.getenv("OPENAI_SMART_MODEL", os.getenv("OPENAI_MODEL", "gpt-4.1"))).strip(),
         }
+        self.openai_audio_model = os.getenv("OPENAI_AUDIO_MODEL", "gpt-4o-mini-transcribe").strip()
         self.gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.gemini_api_url = os.getenv("GEMINI_API_URL", "https://generativelanguage.googleapis.com/v1beta/models").strip()
         self.gemini_models = {
@@ -58,6 +60,7 @@ class Settings:
         self.manager_email = os.getenv("MANAGER_EMAIL", "").strip().lower()
         self.manager_password = os.getenv("MANAGER_PASSWORD", "").strip()
         self.automation_interval_seconds = int(float(os.getenv("AUTOMATION_INTERVAL_SECONDS", "120")))
+        self.public_contract_base_url = os.getenv("PUBLIC_CONTRACT_BASE_URL", "http://localhost:3000").strip().rstrip("/")
 
 
 @lru_cache(maxsize=1)

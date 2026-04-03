@@ -97,6 +97,7 @@ def ensure_seed_data(database: Database) -> None:
                 "address": "",
                 "hours": "",
                 "contact_phone": default_phone,
+                "service_provider_phone": default_phone,
                 "vendor_phone": default_phone,
                 "whatsapp_number": default_whatsapp,
                 "support_details": "Message us here on WhatsApp for help.",
@@ -113,6 +114,7 @@ def ensure_seed_data(database: Database) -> None:
 
     businesses.create_index("business_id", unique=True)
     businesses.create_index("slug", unique=True)
+    businesses.create_index("service_provider_phone", unique=True, sparse=True)
     businesses.create_index("vendor_phone", unique=True, sparse=True)
     businesses.create_index("whatsapp_number", unique=True, sparse=True)
 
@@ -143,6 +145,14 @@ def ensure_seed_data(database: Database) -> None:
     database["automation_events"].create_index([("business_id", 1), ("status", 1), ("scheduled_at", 1)])
     database["automation_log"].create_index([("business_id", 1), ("phone", 1), ("created_at", -1)])
     database["automation_runs"].create_index([("business_id", 1), ("created_at", -1)])
+    database["evidence_entries"].create_index([("business_id", 1), ("agreement_id", 1), ("created_at", -1)])
+    database["evidence_entries"].create_index([("business_id", 1), ("phone", 1), ("created_at", -1)])
+    database["media_assets"].create_index([("business_id", 1), ("phone", 1), ("created_at", -1)])
+    database["media_assets"].create_index([("provider", 1), ("media_id", 1)], unique=True, sparse=True)
+    database["change_orders"].create_index([("business_id", 1), ("agreement_id", 1), ("created_at", -1)])
+    database["change_orders"].create_index([("business_id", 1), ("status", 1), ("updated_at", -1)])
+    database["change_orders"].create_index("change_order_id", unique=True)
+    database["change_orders"].create_index([("token", 1)], sparse=True)
     database["message_dispatch"].create_index("idempotency_key", unique=True)
     database["message_dispatch"].create_index([("business_id", 1), ("message_id", 1)])
     database["message_dispatch"].create_index([("business_id", 1), ("status", 1), ("next_attempt_at", 1)])

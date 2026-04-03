@@ -229,8 +229,11 @@ def _generate_automation_message(event: Dict[str, Any]) -> str:
         "agreement_id": payload.get("agreement_id"),
         "agreement_state": payload.get("state"),
         "contractor_phone": payload.get("contractor_phone"),
+        "contract_summary": payload.get("contract_summary"),
+        "pending_items": payload.get("pending_items", []),
+        "followup_policy": payload.get("followup_policy", {}),
         "action": event.get("action"),
-        "instructions": "Write a concise WhatsApp deal-execution message. It must mention the agreement context and contractor availability naturally when relevant. Do not mention internal systems.",
+        "instructions": "Write a concise WhatsApp deal-execution message. It must mention the agreement context naturally, use any follow-up policy guidance if supplied, and if unresolved items exist it should gently highlight the one or two biggest unresolved points instead of sounding generic. Do not mention internal systems.",
     }
     try:
         message = call_llm(

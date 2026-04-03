@@ -5,6 +5,18 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { useAuthStore } from "@/lib/auth-store";
 
+const roleHome = {
+  superadmin: "/overview",
+  business_admin: "/inbox",
+  service_provider: "/inbox"
+};
+
+const restrictedByRole = {
+  superadmin: ["/inbox", "/clients", "/approvals"],
+  business_admin: ["/businesses", "/activity", "/vendors", "/service-providers", "/onboarding"],
+  service_provider: ["/businesses", "/activity", "/vendors", "/service-providers", "/onboarding"]
+};
+
 export default function AuthGuard({ children }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -22,6 +34,14 @@ export default function AuthGuard({ children }) {
     if (!hydrated || !bootstrapped) return;
     if (!user && pathname !== "/login" && pathname !== "/signup") {
       router.replace("/login");
+    }
+  }, [bootstrapped, hydrated, pathname, router, user]);
+
+  useEffect(() => {
+    if (!hydrated || !bootstrapped || !user) return;
+    const blocked = (restrictedByRole[user.role] || []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+    if (blocked) {
+      router.replace(roleHome[user.role] || "/overview");
     }
   }, [bootstrapped, hydrated, pathname, router, user]);
 

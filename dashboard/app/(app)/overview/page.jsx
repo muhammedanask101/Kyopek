@@ -28,9 +28,16 @@ export default function OverviewPage() {
     enabled: !!accessToken && !!user
   });
 
+  const workspaceQuery = useQuery({
+    queryKey: ["overview-workspace", user?.business_id],
+    queryFn: () => apiRequest("/api/business/workspace/summary", { token: accessToken }),
+    enabled: !!accessToken && !!user && !isSuperadmin
+  });
+
   const overview = overviewQuery.data || {};
   const analytics = analyticsQuery.data || {};
   const usage = usageQuery.data || {};
+  const workspace = workspaceQuery.data || {};
   const businessSummary = overview.summary || {};
   const metrics = analytics.metrics || {};
   const workflowHealth = businessSummary.workflow_health || {};
@@ -45,23 +52,24 @@ export default function OverviewPage() {
     <>
       <PageHeader
         eyebrow={isSuperadmin ? "Superadmin overview" : "Workspace overview"}
-        title={isSuperadmin ? "Agreement execution across every tenant" : overview.name || "Contract worker workspace"}
+        title={isSuperadmin ? "Agreement execution across every tenant" : overview.name || "Service provider workspace"}
         description={
           isSuperadmin
             ? "See which businesses are active, where agreements are stalling, and how signing throughput is moving across the platform."
-            : "Track the active workflow, contract worker approvals, and negotiation volume for this workspace without leaving the live runtime data."
+            : "Track client conversations, provider approvals, manual overrides, and agreement execution without leaving the live runtime data."
         }
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label={isSuperadmin ? "Businesses" : "Total agreements"} value={isSuperadmin ? overview.businesses || 0 : metrics.total_agreements || businessSummary.agreement_count || 0} hint={isSuperadmin ? `${overview.active_businesses || 0} currently active` : `${businessSummary.active_agreements || 0} still open`} tone="accent" />
         <StatCard label={isSuperadmin ? "Signed agreements" : "Signed"} value={isSuperadmin ? overview.signed_agreements || 0 : businessSummary.signed_agreements || 0} hint="Fully completed workflow outcomes" />
-        <StatCard label={isSuperadmin ? "Contract workers" : "Plan"} value={isSuperadmin ? overview.contractors || 0 : overview.subscription?.plan || "basic"} hint={isSuperadmin ? "Distinct phones participating in agreements" : `${overview.subscription?.status || "trialing"} subscription`} tone="warm" />
-        <StatCard label={isSuperadmin ? "Recent activity" : "Workflow risk"} value={isSuperadmin ? overview.recent_activity_count || 0 : workflowHealth.stalled || 0} hint={isSuperadmin ? "Tracked runtime events" : "Agreements needing movement"} />
+        <StatCard label={isSuperadmin ? "Service providers" : "Manual override"} value={isSuperadmin ? overview.service_providers || 0 : workspace.manual_override_total || 0} hint={isSuperadmin ? "Distinct provider phones participating in agreements" : "Conversations held by operators"} tone="warm" />
+        <StatCard label={isSuperadmin ? "Recent activity" : "Pending approvals"} value={isSuperadmin ? overview.recent_activity_count || 0 : workspace.pending_provider_reviews || 0} hint={isSuperadmin ? "Tracked runtime events" : "Need operator decision"} />
       </div>
-      {overviewQuery.isLoading || analyticsQuery.isLoading || usageQuery.isLoading ? <LoadingBlock label="Loading overview..." /> : null}
+      {overviewQuery.isLoading || analyticsQuery.isLoading || usageQuery.isLoading || workspaceQuery.isLoading ? <LoadingBlock label="Loading overview..." /> : null}
       {overviewQuery.error ? <InlineNotice tone="error">{overviewQuery.error.message}</InlineNotice> : null}
       {analyticsQuery.error ? <InlineNotice tone="error">{analyticsQuery.error.message}</InlineNotice> : null}
       {usageQuery.error ? <InlineNotice tone="error">{usageQuery.error.message}</InlineNotice> : null}
+      {workspaceQuery.error ? <InlineNotice tone="error">{workspaceQuery.error.message}</InlineNotice> : null}
       <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Panel title="Agreement movement" subtitle="Daily agreement creation and signed outcomes from the live analytics pipeline.">
           <TrendChart data={trendData} />
@@ -81,9 +89,9 @@ export default function OverviewPage() {
                   ["Agreements", usage.agreements || 0]
                 ]
               : [
-                  ["Agreement backlog", businessSummary.active_agreements || 0],
-                  ["Pending contractor", (workflowHealth.state_breakdown || {}).pending_contractor || 0],
-                  ["Negotiation", (workflowHealth.state_breakdown || {}).negotiation || 0],
+                  ["Active clients", workspace.clients_total || 0],
+                  ["Manual override", workspace.manual_override_total || 0],
+                  ["Pending approvals", workspace.pending_provider_reviews || 0],
                   ["WhatsApp number", overview.whatsapp_number || "-"]
                 ]
             ).map(([label, value]) => (

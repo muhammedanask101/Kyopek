@@ -23,7 +23,7 @@ from app.models.order import OrderRecord
 
 def _log_vendor(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[vendor] {event} {normalized}".rstrip())
+    print(f"[service_provider] {event} {normalized}".rstrip())
 
 
 def send_whatsapp_message(
@@ -149,8 +149,12 @@ def get_business_by_vendor_phone(number: str) -> Optional[Dict[str, Any]]:
     normalized = normalize_phone(number)
     if not normalized:
         return None
-    document = get_collection("businesses").find_one({"vendor_phone": normalized, "active": True})
+    document = get_collection("businesses").find_one({"$or": [{"vendor_phone": normalized}, {"service_provider_phone": normalized}], "active": True})
     return _serialize_business(document) if document else None
+
+
+def get_business_by_service_provider_phone(number: str) -> Optional[Dict[str, Any]]:
+    return get_business_by_vendor_phone(number)
 
 
 def list_businesses(active_only: bool = False) -> List[Dict[str, Any]]:
@@ -197,6 +201,7 @@ def create_business(
                     "slug": normalized_slug,
                     "name": name.strip(),
                     "whatsapp_number": normalized_whatsapp,
+                    "service_provider_phone": normalized_vendor,
                     "vendor_phone": normalized_vendor,
                     "business_type": business_type.strip().lower() or "retail",
                     "description": description.strip(),
@@ -233,6 +238,7 @@ def create_business(
         "slug": normalized_slug,
         "name": name.strip(),
         "whatsapp_number": normalized_whatsapp,
+        "service_provider_phone": normalized_vendor,
         "vendor_phone": normalized_vendor,
         "business_type": business_type.strip().lower() or "retail",
         "description": description.strip(),
@@ -294,6 +300,7 @@ def update_business(
     if whatsapp_number is not None:
         update_fields["whatsapp_number"] = normalize_phone(whatsapp_number)
     if vendor_phone is not None:
+        update_fields["service_provider_phone"] = normalize_phone(vendor_phone)
         update_fields["vendor_phone"] = normalize_phone(vendor_phone)
     if business_type is not None:
         update_fields["business_type"] = business_type.strip().lower() or "retail"
@@ -1123,6 +1130,7 @@ def _serialize_business(document: Optional[Dict[str, Any]]) -> Optional[Dict[str
         "address": document.get("address", ""),
         "hours": document.get("hours", ""),
         "contact_phone": document.get("contact_phone", ""),
+        "service_provider_phone": document.get("service_provider_phone", document.get("vendor_phone", "")),
         "vendor_phone": document.get("vendor_phone", ""),
         "whatsapp_number": document.get("whatsapp_number", ""),
         "support_details": document.get("support_details", ""),

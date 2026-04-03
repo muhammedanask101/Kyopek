@@ -57,8 +57,19 @@ def compose_agent_reply(
             "negotiation": sales_session.get("negotiation", {}),
             "signing": sales_session.get("signing", {}),
         },
+        "dispute_prevention": {
+            "ambiguity_flags": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("ambiguity_prevention") or {}).get("flags", []),
+            "ambiguity_questions": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("ambiguity_prevention") or {}).get("questions", []),
+            "assumption_flags": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("assumption_detection") or {}).get("flags", []),
+            "assumption_questions": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("assumption_detection") or {}).get("questions", []),
+            "obligations": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("assumption_detection") or {}).get("obligations", {}),
+            "pending_items": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("readiness") or {}).get("pending_items", []),
+            "followup_policy": (((state.get("agreement_context") or {}).get("contract_context") or {}).get("engagement_policy") or {}),
+        },
         "history": list(memory_payload.get("history") or [])[-6:],
         "summary": memory_payload.get("summary", {}),
+        "client_intelligence": memory_payload.get("client_intelligence", {}),
+        "media_assets": memory_payload.get("media_assets", []),
         "decision": decision or {},
         "observation": observation or {},
     }
@@ -68,11 +79,15 @@ def compose_agent_reply(
         "You are the face of the service provider and should reduce manual work for them.\n"
         "Use the business logic and sales persona as the voice of the business.\n"
         "Answer questions naturally without losing the deal flow.\n"
+        "Use pre-signing replies to reduce future disputes by making the contract meaning clear in plain language.\n"
+        "Use explicit ambiguity prevention and assumption detection. If a term could be misunderstood, define it or ask one precise clarification.\n"
+        "Reason with the discipline of Muslim jurists and philosophers: avoid gharar and jahalah, replace doubt with certainty, isolate the exact dispute point, and block foreseeable harm before signature.\n"
         "If an offer is being presented, make it sound confident and easy to understand.\n"
         "If a negotiation is active, sound calm, articulate, and commercially smart.\n"
         "If the audience is the service provider, be concise, operational, and clear.\n"
         "Do not mention internal tools, workflows, system states, JSON, or automation.\n"
         "Stay faithful to the provided facts. Do not invent policy, pricing, or commitments.\n"
+        "When signing is close, prefer clarity over pressure and make unresolved points explicit.\n"
         "Keep the reply WhatsApp-friendly and under 140 words unless extra detail is necessary.\n"
         "Return only the message text."
     )
@@ -118,6 +133,7 @@ def compose_contextual_message(
         "Write a WhatsApp-ready message for a service business conversation.\n"
         "If the audience is a client, sound like a polished human sales operator.\n"
         "If the audience is the provider, sound concise and operational.\n"
+        "Make ambiguity, exclusions, assumptions, responsibilities, and dependencies explicit when they matter.\n"
         "Use the business persona and context, but stay faithful to the supplied facts.\n"
         "Keep it natural and persuasive without sounding scripted.\n"
         "Return only the message text."

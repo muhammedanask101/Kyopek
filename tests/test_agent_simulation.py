@@ -79,7 +79,7 @@ if "pydantic" not in sys.modules:
 from app.db.mongo import utc_now
 from app.services.agent.main_agent import run_agent
 from app.services.agent.memory import DEFAULT_STATE, update_goal_tracking
-from app.services.agent.planner import decide_action_without_llm, route_by_phase
+from app.services.agent.planner import decide_action_without_llm, deterministic_phase_action, route_by_phase
 from app.services.agent.policy import analyze_message
 from app.services.agent.tools import execute_tool
 
@@ -168,7 +168,12 @@ def _apply_update(stored: dict, update: dict) -> None:
 class WorkflowAgreementTests(unittest.TestCase):
     def setUp(self) -> None:
         import app.services.agreement as agreement_mod
+        import app.services.change_orders as change_order_mod
+        import app.services.contract_runtime as contract_mod
+        import app.services.dispute_prevention as dispute_mod
         import app.services.agent.commercial_intelligence as commercial_mod
+        import app.services.evidence_graph as evidence_mod
+        import app.services.agent.responder as responder_mod
         import app.services.agent.tools as tools_mod
         import app.services.agent.memory as memory_mod
         import app.services.intelligence.analytics as analytics_mod
@@ -179,6 +184,7 @@ class WorkflowAgreementTests(unittest.TestCase):
             "agreement_versions": _FakeCollection(),
             "negotiation_events": _FakeCollection(),
             "contractor_queue": _FakeCollection(),
+            "change_orders": _FakeCollection(),
             "automation_events": _FakeCollection(),
             "automation_runs": _FakeCollection(),
             "automation_log": _FakeCollection(),
@@ -187,22 +193,33 @@ class WorkflowAgreementTests(unittest.TestCase):
             "conversation_summaries": _FakeCollection(),
             "chat_history": _FakeCollection(),
             "conversation_state": _FakeCollection(),
+            "sales_sessions": _FakeCollection(),
             "customer_profiles": _FakeCollection(),
             "performance_metrics": _FakeCollection(),
             "agent_traces": _FakeCollection(),
             "interaction_events": _FakeCollection(),
             "tool_policy_stats": _FakeCollection(),
+            "evidence_entries": _FakeCollection(),
+            "media_assets": _FakeCollection(),
         }
         self.collections["businesses"].docs.append({"business_id": "biz_default", "whatsapp_number": "whatsapp:+919999999999", "name": "Contracts Co"})
         self._patches = [
             unittest.mock.patch.object(agreement_mod, "get_collection", side_effect=lambda name: self.collections[name]),
+            unittest.mock.patch.object(change_order_mod, "get_collection", side_effect=lambda name: self.collections[name]),
+            unittest.mock.patch.object(contract_mod, "get_collection", side_effect=lambda name: self.collections[name]),
+            unittest.mock.patch.object(evidence_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(tools_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(memory_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(analytics_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(automation_mod, "get_collection", side_effect=lambda name: self.collections[name]),
             unittest.mock.patch.object(commercial_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
+            unittest.mock.patch.object(dispute_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
+            unittest.mock.patch.object(evidence_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
+            unittest.mock.patch.object(responder_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
+            unittest.mock.patch.object(automation_mod, "call_llm", side_effect=RuntimeError("llm unavailable in unit test")),
             unittest.mock.patch.object(tools_mod, "send_whatsapp_message", return_value={"success": True, "message_id": "wamid.1"}),
             unittest.mock.patch.object(tools_mod, "get_business_profile", return_value={"business_id": "biz_default", "name": "Contracts Co", "business_type": "services", "whatsapp_number": "whatsapp:+919999999999", "vendor_phone": "whatsapp:+922222222222", "default_offers": []}),
+            unittest.mock.patch.object(contract_mod, "get_business_profile", return_value={"business_id": "biz_default", "name": "Contracts Co", "business_type": "services", "whatsapp_number": "whatsapp:+919999999999", "vendor_phone": "whatsapp:+922222222222", "default_offers": []}),
             unittest.mock.patch.object(tools_mod, "record_event", lambda *args, **kwargs: None),
             unittest.mock.patch.object(tools_mod, "record_tool_outcome", lambda *args, **kwargs: None),
             unittest.mock.patch.object(tools_mod, "update_learning_profile", lambda *args, **kwargs: None),
@@ -311,6 +328,123 @@ class WorkflowAgreementTests(unittest.TestCase):
         self.assertTrue(finalize.ok)
         self.assertEqual(self.collections["agreements"].docs[0]["state"], "signed")
 
+    def test_confirmation_waits_for_contract_readiness(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Repair the leaking sink", "price": 4500, "timeline": "soon"},
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        execute_tool("send_to_contractor_for_approval", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("contractor_approve", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}}, user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"}, style="english", memory={})
+        confirm = execute_tool("confirm_agreement", {"agreement_id": agreement_id, "confirmation_text": "YES"}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "contractor_approved"}, "agreement_context": {"state": "contractor_approved"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.assertTrue(confirm.ok)
+        self.assertFalse(confirm.data["ready_for_signing"])
+        self.assertEqual(self.collections["agreements"].docs[0]["state"], "contractor_approved")
+
+    def test_contract_context_flags_ambiguity_and_assumptions(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Repair", "price": 4500, "timeline": "soon"},
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(draft.ok)
+        self.assertTrue(draft.data["contract_context"]["ambiguity_prevention"]["flags"])
+        self.assertTrue(draft.data["contract_context"]["assumption_detection"]["flags"])
+
+    def test_confirmation_message_mentions_ambiguity_and_assumptions(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Repair", "price": 4500, "timeline": "soon"},
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        execute_tool("send_to_contractor_for_approval", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("contractor_approve", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}}, user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"}, style="english", memory={})
+        confirm = execute_tool("confirm_agreement", {"agreement_id": agreement_id, "confirmation_text": "YES"}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "contractor_approved"}, "agreement_context": {"state": "contractor_approved"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.assertTrue(confirm.ok)
+        self.assertIn("ambiguity", confirm.message.lower())
+        self.assertIn("assumptions", confirm.message.lower())
+
+    def test_confirmation_creates_contract_window_link(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {
+                    "scope_of_work": "Paint the living room and one bedroom walls with two coats of emulsion paint.",
+                    "price": 12000,
+                    "timeline": "3 days",
+                    "conditions": ["Paint and labour included", "Client provides site access between 9am and 6pm"],
+                    "materials": ["Provider supplies paint and tools"],
+                },
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        execute_tool("send_to_contractor_for_approval", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("contractor_approve", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}}, user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"}, style="english", memory={})
+        self.collections["agreements"].docs[0]["state"] = "agreed"
+        confirm = execute_tool("confirm_agreement", {"agreement_id": agreement_id, "confirmation_text": "YES"}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "agreed"}, "agreement_context": {"state": "agreed"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.assertTrue(confirm.ok)
+        self.assertIn("/contract/", confirm.data["contract_link"])
+        self.assertTrue(self.collections["agreements"].docs[0]["signing"]["token"])
+
+    def test_finalize_requires_signature_without_otp_override(self) -> None:
+        agreement_id = self._create_draft()
+        execute_tool("send_to_contractor_for_approval", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "draft_created"}, "agreement_context": {"state": "draft_created"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        execute_tool("contractor_approve", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}}, user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"}, style="english", memory={})
+        self.collections["agreements"].docs[0]["state"] = "confirmation_pending"
+        self.collections["agreements"].docs[0]["signing"] = {"contract_link": "http://localhost:3000/contract/demo?token=abc"}
+        finalize = execute_tool("finalize_contract", {"agreement_id": agreement_id}, state={"last_agreement_id": agreement_id, "workflow": {"stage": "confirmation_pending"}, "agreement_context": {"state": "confirmation_pending"}}, user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"}, style="english", memory={})
+        self.assertFalse(finalize.ok)
+        self.assertIn("digital signature", finalize.error.lower())
+
+    def test_post_sign_change_order_is_created(self) -> None:
+        agreement_id = self._create_draft()
+        self.collections["agreements"].docs[0]["state"] = "signed"
+        self.collections["agreements"].docs[0]["signing"] = {"signed_at": utc_now()}
+        observation = execute_tool(
+            "create_change_order",
+            {
+                "agreement_id": agreement_id,
+                "message": "Please add terrace waterproofing for Rs 8000 extra.",
+                "structured_changes": {"scope_of_work": "Add terrace waterproofing", "price": 8000},
+                "sender": "client",
+            },
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "signed"}, "agreement_context": {"state": "signed"}, "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(observation.ok)
+        self.assertEqual(self.collections["change_orders"].docs[0]["status"], "pending_provider")
+
     def test_policy_detects_negotiation(self) -> None:
         analysis = analyze_message("Can you change the price and timeline?", user={"role": "customer"}, state={"workflow": {}, "agreement_context": {"state": "contractor_approved"}}, learning_profile={})
         self.assertEqual(analysis["intent"], "negotiation")
@@ -325,6 +459,22 @@ class WorkflowAgreementTests(unittest.TestCase):
             "How does the warranty work on this service?",
             {"last_agreement_id": "agr_1", "sales_session": {"active_offer": {"provider_approved": True, "presented_to_client": True}}},
             {"asks_question": True, "transactional_intent": False, "provider_message": False, "wants_signature": False},
+        )
+        self.assertIsNone(decision)
+
+    def test_deterministic_phase_action_allows_question_without_breaking_flow(self) -> None:
+        decision = deterministic_phase_action(
+            "negotiation",
+            "How does the warranty work on this service?",
+            {
+                "last_agreement_id": "agr_1",
+                "sales_session": {
+                    "active_offer": {"provider_approved": True, "presented_to_client": True},
+                    "contract_review": {"pending_items": ["Clarify warranty scope"], "ready_for_signing": False},
+                },
+            },
+            {"asks_question": True, "transactional_intent": False, "provider_message": False, "wants_signature": False},
+            user={"phone": "whatsapp:+911111111111", "role": "customer"},
         )
         self.assertIsNone(decision)
 

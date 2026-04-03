@@ -51,7 +51,7 @@ export default function AgreementsPage() {
       />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MiniStat label="Total loaded" value={agreementRows.length} />
-        <MiniStat label="Pending contractor" value={stateSummary.find((item) => item.state === "pending_contractor")?.count || 0} />
+        <MiniStat label="Pending provider" value={stateSummary.find((item) => item.state === "pending_contractor")?.count || 0} />
         <MiniStat label="Negotiation" value={stateSummary.find((item) => item.state === "negotiation")?.count || 0} />
         <MiniStat label="Signed" value={stateSummary.find((item) => item.state === "signed")?.count || 0} />
       </div>
@@ -95,10 +95,34 @@ export default function AgreementsPage() {
             { key: "business_id", label: "Business" },
             { key: "agreement_id", label: "Agreement" },
             { key: "client_phone", label: "Client" },
-            { key: "contractor_phone", label: "Contract worker" },
+            { key: "service_provider_phone", label: "Service provider", render: (row) => row.service_provider_phone || row.contractor_phone || "-" },
             { key: "state", label: "State", render: (row) => <StatusBadge value={row.state} /> },
             { key: "current_version", label: "Version" },
             { key: "negotiation_rounds", label: "Rounds" },
+            {
+              key: "contract_ready",
+              label: "Contract",
+              render: (row) => (
+                <div className="space-y-2">
+                  <StatusBadge value={row.contract_ready ? "clear" : "attention"} />
+                  <div className="text-xs text-ink/55">
+                    {row.contract_pending_items?.length ? `${row.contract_pending_items.length} unresolved` : "Ready for signing"}
+                  </div>
+                </div>
+              )
+            },
+            {
+              key: "contract_link",
+              label: "Review",
+              render: (row) =>
+                row.contract_link ? (
+                  <ActionButton tone="secondary" type="button" onClick={() => window.open(row.contract_link, "_blank", "noopener,noreferrer,width=1120,height=860")}>
+                    Open contract
+                  </ActionButton>
+                ) : (
+                  <span className="text-xs text-ink/48">Available after confirmation</span>
+                )
+            },
             { key: "updated_at", label: "Last updated" }
           ]}
           rows={agreementRows}

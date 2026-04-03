@@ -10,8 +10,8 @@ import { useAuthStore } from "@/lib/auth-store";
 const initialForm = {
   name: "",
   whatsapp_number: "",
-  vendor_phone: "",
-  business_type: "service_contractor",
+  service_provider_phone: "",
+  business_type: "service_business",
   description: "",
   business_logic: "",
   sales_persona: "",
@@ -100,7 +100,7 @@ export default function BusinessesPage() {
       return list;
     }
     return list.filter((row) =>
-      [row.name, row.business_id, row.vendor_phone, row.whatsapp_number, row.business_type]
+      [row.name, row.business_id, row.service_provider_phone || row.vendor_phone, row.whatsapp_number, row.business_type]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle))
     );
@@ -119,7 +119,7 @@ export default function BusinessesPage() {
       <PageHeader
         eyebrow="Businesses"
         title="Tenant directory and workspace provisioning"
-        description="Create new contract worker businesses, adjust subscription and workflow controls, and inspect each tenant in a proper detail workspace."
+        description="Create new service businesses, adjust subscription and workflow controls, and inspect each tenant in a proper detail workspace."
         action={
           <ActionButton tone="secondary" type="button" onClick={() => businessesQuery.refetch()}>
             Refresh list
@@ -129,7 +129,7 @@ export default function BusinessesPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Businesses" value={businessStats.total} hint={`${businessStats.active} active`} tone="accent" />
         <StatCard label="Signed agreements" value={businessStats.signed} hint="Across all tenants" />
-        <StatCard label="Pending contractor" value={businessStats.pendingContractor} hint="Need response or reminder" tone="warm" />
+        <StatCard label="Pending provider" value={businessStats.pendingProvider} hint="Need response or reminder" tone="warm" />
         <StatCard label="Inactive" value={businessStats.inactive} hint="Disabled or paused workspaces" />
       </div>
       <Panel title="Create a new business" subtitle="Provision a tenant and seed its initial workflow, messaging, and subscription configuration.">
@@ -146,7 +146,8 @@ export default function BusinessesPage() {
           </Field>
           <Field label="Business type">
             <select value={form.business_type} onChange={(e) => setForm((state) => ({ ...state, business_type: e.target.value }))}>
-              <option value="service_contractor">Service contractor</option>
+              <option value="service_provider">Service provider</option>
+              <option value="service_business">Service business</option>
               <option value="field_services">Field services</option>
               <option value="agency">Agency</option>
               <option value="general_service_business">General services</option>
@@ -155,8 +156,8 @@ export default function BusinessesPage() {
           <Field label="WhatsApp number">
             <input required placeholder="+919999999999" value={form.whatsapp_number} onChange={(e) => setForm((state) => ({ ...state, whatsapp_number: e.target.value }))} />
           </Field>
-          <Field label="Contract worker phone">
-            <input required placeholder="+919999999999" value={form.vendor_phone} onChange={(e) => setForm((state) => ({ ...state, vendor_phone: e.target.value }))} />
+          <Field label="Service provider phone">
+            <input required placeholder="+919999999999" value={form.service_provider_phone} onChange={(e) => setForm((state) => ({ ...state, service_provider_phone: e.target.value }))} />
           </Field>
           <Field label="Contact phone">
             <input placeholder="+919999999999" value={form.contact_phone} onChange={(e) => setForm((state) => ({ ...state, contact_phone: e.target.value }))} />
@@ -294,8 +295,8 @@ export default function BusinessesPage() {
               <Field label="WhatsApp number">
                 <input value={activeEditor.whatsapp_number || ""} onChange={(e) => setDraft((state) => ({ ...state, whatsapp_number: e.target.value }))} />
               </Field>
-              <Field label="Contract worker phone">
-                <input value={activeEditor.vendor_phone || ""} onChange={(e) => setDraft((state) => ({ ...state, vendor_phone: e.target.value }))} />
+              <Field label="Service provider phone">
+                <input value={activeEditor.service_provider_phone || activeEditor.vendor_phone || ""} onChange={(e) => setDraft((state) => ({ ...state, service_provider_phone: e.target.value }))} />
               </Field>
               <Field label="Contact phone">
                 <input value={activeEditor.contact_phone || ""} onChange={(e) => setDraft((state) => ({ ...state, contact_phone: e.target.value }))} />
@@ -466,8 +467,9 @@ function sanitizeBusinessPayload(payload) {
     name: payload.name || "",
     slug: payload.slug || "",
     whatsapp_number: payload.whatsapp_number || "",
-    vendor_phone: payload.vendor_phone || "",
-    business_type: payload.business_type || "service_contractor",
+    service_provider_phone: payload.service_provider_phone || payload.vendor_phone || "",
+    vendor_phone: payload.vendor_phone || payload.service_provider_phone || "",
+    business_type: payload.business_type || "service_business",
     description: payload.description || "",
     business_logic: payload.business_logic || "",
     sales_persona: payload.sales_persona || "",
@@ -602,9 +604,9 @@ function summarizeRows(rows) {
         accumulator.inactive += 1;
       }
       accumulator.signed += row.summary?.signed_agreements || 0;
-      accumulator.pendingContractor += row.summary?.workflow_health?.state_breakdown?.pending_contractor || 0;
+      accumulator.pendingProvider += row.summary?.workflow_health?.state_breakdown?.pending_contractor || 0;
       return accumulator;
     },
-    { total: 0, active: 0, inactive: 0, signed: 0, pendingContractor: 0 }
+    { total: 0, active: 0, inactive: 0, signed: 0, pendingProvider: 0 }
   );
 }

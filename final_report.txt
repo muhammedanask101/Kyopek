@@ -1,42 +1,603 @@
-Project Report
-Generated: 2026-03-30
+Whappers Technical System Report
+Generated: 2026-03-31
 Workspace: C:\Users\LENOVO\Desktop\Whappers
 
-1. Current System State
+1. Executive Summary
 
-This project is now a FastAPI-based multi-tenant WhatsApp conversational contract platform with:
-- a workflow-driven agreement execution engine
-- contractor approval and negotiation support
-- tenant-aware admin and business APIs
-- a Next.js dashboard for superadmin and tenant users
-- preserved Meta WhatsApp messaging and webhook handling
+This repository is a multi-tenant FastAPI + MongoDB + Next.js platform for running an AI sales and contract operator over WhatsApp.
 
-The system was refactored in place from the earlier commerce-oriented backend. It was not rewritten from scratch.
+The active system is designed around this business goal:
+- the AI agent is the first-line commercial representative of the service provider
+- it answers client questions naturally at any point in the conversation
+- it prepares offers from business context and default offers
+- it consults the service provider before binding commercial terms
+- it relays and articulates negotiation between client and provider
+- it pushes the conversation toward conversion
+- it handles contract-link sending, signing confirmation, follow-up, and event logging
 
-2. Backend Runtime Architecture
+The current system is not a simple keyword bot. The live path is LLM-led in three places:
+- planner reasoning
+- response writing
+- commercial reasoning for offer matching and negotiation interpretation
 
-Core backend architecture still in use:
-- inbound WhatsApp webhook handling
-- tenant and user resolution
-- planner -> tools -> memory loop
-- Mongo-backed persistence
-- outbound message dispatch and retry logic
-- automation and analytics
+The system still keeps deterministic safeguards for:
+- data integrity
+- agreement state correctness
+- provider approval enforcement
+- fallback behavior when no LLM is available
 
-Primary backend entrypoint:
+The old explicit workflow engine file has been removed. The active architecture is session-backed, memory-backed, and Mongo-backed. The system still keeps agreement states and compatibility workflow fields, but those are now operational bookkeeping rather than the brain of the product.
+
+
+2. Product Intent
+
+The intended operator model is:
+- client messages the business WhatsApp number
+- the system resolves which business owns that number
+- the agent replies as the human commercial face of that business
+- the agent keeps answering questions while progressing the deal
+- when pricing or a deal becomes relevant, the agent prepares a draft
+- before committing to terms, the agent consults the service provider
+- the service provider can approve, reject, or revise
+- the agent articulates the provider's response back to the client
+- negotiation loops continue until agreement, delay, or abandonment
+- if accepted, the agent sends the contract terms/signing link
+- once signed, the agent confirms the contract
+- if the client delays, automation sends follow-up nudges
+
+This architecture is optimized for service businesses rather than catalog e-commerce. The important primitives are:
+- business logic
+- sales persona
+- default offers
+- provider approval
+- negotiation history
+- agreement versions
+- contract proof and signing
+
+
+3. Runtime Architecture
+
+3.1 Backend stack
+
+- Framework: FastAPI
+- Database: MongoDB
+- Agent memory/state: MongoDB collections
+- LLM routing: OpenAI primary, Gemini fallback, deterministic fallback if neither works
+- Messaging: Meta WhatsApp through the messaging provider abstraction
+- Frontend: Next.js app router dashboard
+
+3.2 Main backend entrypoint
+
+File:
 - app/main.py
 
-Preserved production-critical paths:
+Responsibilities:
+- initialize relational/bootstrap database hook via `init_db()`
+- attach Mongo database to app state
+- seed auth entities on startup
+- start the automation scheduler
+- register routers
+- configure CORS for local dashboard origins
+- install rate limiting and uniform API error wrapping
+
+3.3 Core request surfaces
+
+Files:
 - app/routes/whatsapp.py
-- app/services/messaging/provider.py
-- app/services/messaging/meta_provider.py
-- app/services/messaging/service.py
+- app/routes/api_auth.py
+- app/routes/api_dashboard.py
+- app/routes/api_subscription.py
+- app/routes/onboarding.py
 
-3. Agreement Workflow Engine
+Meaning:
+- `/webhook/whatsapp` is the real runtime ingress for chat traffic
+- `/api/*` routes drive the dashboard, auth, onboarding, subscriptions, analytics, and business settings
 
-Agreements are now workflow instances rather than loose status records.
 
-Current workflow states:
+4. End-to-End Message Flow
+
+4.1 Inbound client/provider message path
+
+File:
+- app/routes/whatsapp.py
+
+Flow:
+1. Meta webhook request hits `/webhook/whatsapp`
+2. provider webhook signature/verification is validated
+3. payload is parsed into a normalized inbound message
+4. duplicate webhook protection is applied
+5. business is resolved from:
+   - WhatsApp number first
+   - vendor phone fallback
+6. sender role is identified:
+   - `customer` if sender is the client
+   - `vendor` if sender matches business vendor phone
+7. `process_incoming_message(...)` is called
+8. the returned reply is sanitized for user-facing output
+9. the reply is sent through Meta using `send_whatsapp_message_async(...)`
+10. status and delivery details are persisted
+
+This route is where the system becomes multi-tenant and conversation-aware. The agent is never run in isolation; it always runs with business context.
+
+4.2 Agent controller flow
+
+File:
+- app/services/agent/controller.py
+
+Flow:
+1. load conversation state from Mongo via `get_state(...)`
+2. try pending-action handling via `handle_pending_action(...)`
+3. detect language/style
+4. load customer profile and learning profile
+5. analyze the message with `analyze_message(...)`
+6. choose an LLM cost tier
+7. build a memory bundle:
+   - lightweight for trivial cases
+   - full memory bundle for meaningful commercial turns
+8. call `run_agent(...)`
+9. merge result back into state
+10. persist conversation state and sales session
+11. append turn to chat history and semantic memory
+12. update learning, feedback, metrics, and traces
+
+This controller is the orchestration layer. It does not decide the deal logic itself; it builds the runtime context for the agent and persists the result.
+
+
+5. Agentic Architecture
+
+5.1 High-level philosophy
+
+The system is agentic, but not unconstrained.
+
+It uses:
+- LLM planning to decide what to do next
+- LLM response generation to sound human and context-aware
+- LLM commercial reasoning for matching offers and parsing negotiations
+
+It keeps deterministic layers for:
+- tool validation
+- agreement existence checks
+- required provider approval
+- state persistence
+- idempotency
+- rate limits
+- fallback replies if LLMs fail
+
+This is an intentional engineering tradeoff. Pure freeform autonomy would be risky for pricing, contract state, and message dispatch. The current design makes the commercial surface intelligent while keeping transactional mutation safe.
+
+5.2 Active agent loop
+
+File:
+- app/services/agent/main_agent.py
+
+Core behavior:
+- analyze message
+- build strategy
+- iterate up to `MAX_STEPS = 4`
+- ask planner for next action
+- validate and execute tool if needed
+- merge tool state patch back into working state
+- reflect on each step
+- stop once a useful reply can be sent
+- synthesize the final reply through the responder
+
+Important design points:
+- internal tools exist for context inspection
+- non-internal tools mutate the real deal state
+- tool observations can trigger humanized reply generation
+- the agent always returns both a reply and state updates
+
+5.3 Planner
+
+File:
+- app/services/agent/planner.py
+
+Planner responsibilities:
+- determine current focus from sales session and analysis
+- short-circuit obvious routes when safe
+- rank tools
+- call the planner LLM when needed
+- enforce guardrails on tool arguments and deal preconditions
+
+What makes it agentic:
+- it can choose between responding directly or invoking tools
+- it reasons over scratchpad, memory, ranked tools, and strategy
+- it can preserve conversational flow instead of forcing a tool action
+
+What keeps it safe:
+- `route_by_phase(...)` only handles strong cases
+- `_can_skip_llm(...)` prevents low-quality deterministic shortcuts on important commercial turns
+- `_enforce_guardrails(...)` rewrites or blocks invalid actions
+
+Important behavior:
+- client questions can be answered without breaking negotiation
+- provider messages are treated specially
+- pricing, negotiation, and signature steps prefer LLM reasoning
+
+5.4 Policy and analysis
+
+File:
+- app/services/agent/policy.py
+
+This module classifies the message into a richer commercial interpretation, including signals like:
+- asks_question
+- asks_pricing
+- counter_offer
+- probable_yes
+- probable_followup
+- provider_message
+- buying_signal
+- delay_signal
+- explicit_cancel
+- revives_conversation
+- wants_signature
+- transactional_intent
+- budget signal
+
+This analysis is crucial because the planner and tools do not rely on a single keyword. They rely on a richer intent/behavior profile.
+
+
+6. Memory and State Design
+
+6.1 Why this system is session-backed
+
+The earlier workflow-engine direction was too rigid for the product vision. A sales operator needs continuity, negotiation context, client objections, provider review state, and signing progress without being trapped in a brittle transition graph.
+
+The active model therefore uses:
+- conversation state for operational runtime state
+- sales session for deal continuity
+- chat history and summaries for short-term memory
+- semantic memory for recalled context
+- profiles, analytics, and traces for supporting signals
+
+6.2 Conversation state
+
+File:
+- app/services/agent/memory.py
+
+Stored in collection:
+- `conversation_state`
+
+Purpose:
+- preserve the runtime agent state for a phone number + business
+- keep agreement context, goal tracking, feedback, uncertainty, and workflow bookkeeping
+
+Important fields in `DEFAULT_STATE`:
+- `workflow`
+- `agreement_context`
+- `goal_tracking`
+- `sales_session`
+- `feedback`
+- `runtime_state`
+
+Meaning:
+- `workflow` remains as a compatibility/status surface
+- `sales_session` is the active commercial brain-state
+- `goal_tracking` tracks whether the agent is actually progressing the commercial objective
+
+6.3 Sales session
+
+File:
+- app/services/agent/session.py
+
+Stored in collection:
+- `sales_sessions`
+
+This is the most important persistence object for the commercial flow.
+
+Important fields:
+- `status`
+- `current_focus`
+- `lead`
+- `active_agreement_id`
+- `active_offer`
+- `provider_consultation`
+- `negotiation`
+- `signing`
+- `reminders`
+- `meta`
+
+This structure encodes the live commercial deal, for example:
+- what service the lead wants
+- what objections exist
+- which offer is active
+- whether the provider has approved it
+- whose turn the negotiation is waiting on
+- whether signing has started
+- whether reminders were already sent
+
+The function `infer_focus(...)` derives the current conversational mode from persisted facts rather than from a static transition table.
+
+6.4 Full memory bundle
+
+File:
+- app/services/agent/memory.py
+
+`build_memory_bundle(...)` composes prompt/runtime context from:
+- recent chat history
+- conversation summary
+- customer profile
+- learning profile
+- recent events
+- business profile
+- semantic memory retrieval
+- automation history
+- business insights
+- performance metrics
+- goal tracking
+- feedback
+- summarized sales session
+
+This is one of the core reasons the system is not just a turn-by-turn bot. The model is given persistent commercial context.
+
+
+7. LLM Layer
+
+7.1 Router design
+
+File:
+- app/services/llm/llm_router.py
+
+Responsibilities:
+- determine which providers are configured
+- route to OpenAI first if available
+- fall back to Gemini if OpenAI fails
+- expose raw chat and planner-specific calls
+- normalize responses
+- provide deterministic fallbacks in test or failure scenarios
+
+Public behavior:
+- `call_llm(...)` for general generation
+- `call_agent_llm(...)` for planner decisions
+
+7.2 Why there are multiple LLM surfaces
+
+The code separates model usage by job:
+- planner tool selection needs structured JSON and tighter normalization
+- responder writing needs human text generation
+- commercial intelligence needs structured commercial extraction
+
+This separation is deliberate. It avoids overloading one prompt path with incompatible responsibilities.
+
+7.3 Agentic quality vs fallback quality
+
+If OpenAI and Gemini are both unavailable:
+- the planner falls back to deterministic actions or generic replies
+- the responder falls back to templated text
+- commercial interpretation falls back to heuristics
+
+This means production intelligence depends on working live LLM access. The architecture supports the intended autonomy; the runtime quality still depends on provider availability and prompt quality.
+
+
+8. Commercial Intelligence
+
+8.1 Purpose
+
+File:
+- app/services/agent/commercial_intelligence.py
+
+This module is where the system moved beyond fixed offer selection and naive negotiation parsing.
+
+Functions:
+- `select_offer_with_llm(...)`
+- `interpret_negotiation_with_llm(...)`
+
+8.2 Offer matching
+
+Inputs:
+- business logic
+- sales persona
+- default offers
+- user message
+- current extracted terms
+- sales session lead info
+- recent memory
+
+Output:
+- best `offer_id`
+- short reason
+- confidence
+
+Fallback:
+- token overlap
+- budget closeness
+- timeline closeness
+
+8.3 Negotiation interpretation
+
+Inputs:
+- sender role
+- message
+- current terms
+- business logic and policies
+- sales session
+- recent history
+
+Output schema:
+- decision: approve | counter | reject | clarify
+- price
+- timeline
+- scope_of_work
+- conditions
+- notes
+- confidence
+
+This is important because provider replies are often freeform. The system now tries to structure them before mutating terms or relaying them.
+
+
+9. Response Generation and Humanization
+
+9.1 Responder
+
+File:
+- app/services/agent/responder.py
+
+Functions:
+- `compose_agent_reply(...)`
+- `compose_contextual_message(...)`
+
+Purpose:
+- produce human-like WhatsApp-ready output
+- keep the tone aligned with business persona
+- write differently for client vs provider
+- make offer presentation and negotiation sound polished rather than robotic
+
+Context included:
+- business logic
+- sales persona
+- policies
+- contract URL
+- sales session
+- recent history
+- analysis
+- planner decision
+- tool observation
+
+The responder is the main reason the system can behave like the face of the service provider rather than just emitting raw operational messages.
+
+9.2 Audience-specific behavior
+
+Client-facing messages:
+- persuasive
+- simple
+- commercial
+- WhatsApp-friendly
+
+Provider-facing messages:
+- shorter
+- operational
+- explicitly review-oriented
+
+
+10. Tool Layer and Deal Mutation
+
+10.1 Tool module
+
+File:
+- app/services/agent/tools.py
+
+This is the transactional layer. It translates planner intent into real business mutations.
+
+Registered tools:
+- inspect_customer_context
+- inspect_business_context
+- inspect_memory_context
+- create_agreement_draft
+- send_to_contractor_for_approval
+- contractor_approve
+- update_agreement_terms
+- record_negotiation_event
+- confirm_agreement
+- finalize_contract
+- schedule_followup
+- respond
+
+10.2 Key tool behavior
+
+`create_agreement_draft`
+- creates or refreshes an agreement draft
+- selects default offer using LLM first
+- merges extracted terms with the selected offer
+- updates sales session lead and active offer context
+
+`send_to_contractor_for_approval`
+- sends provider review summary
+- creates queue entry
+- marks provider consultation as awaiting
+- tells the client the provider is being consulted
+
+`contractor_approve`
+- records provider approval
+- sends approved offer to client
+- updates active offer to provider-approved and presented
+
+`update_agreement_terms`
+- persists a new agreement version
+- stores a diff
+- moves state toward negotiation
+
+`record_negotiation_event`
+- stores negotiation event with dedupe
+- parses structured changes
+- forwards client counteroffers to provider
+- forwards provider counteroffers to client
+- updates agreement terms when provider changes the offer
+- updates sales session negotiation history and awaiting party
+
+`confirm_agreement`
+- requires allowed agreement states
+- stores confirmation metadata
+- sends signing link
+- marks signing as started
+
+`finalize_contract`
+- marks agreement as signed
+- stores contract proof metadata
+- notifies the client that the agreement is complete
+
+`schedule_followup`
+- queues automation event
+- updates sales session reminders and focus
+
+10.3 Why this is not "keyword garbage"
+
+The tool layer still uses some deterministic extraction and guardrails, but the active commercial decisions now depend on:
+- LLM offer matching
+- LLM negotiation parsing
+- LLM response writing
+- planner LLM action choice
+
+The deterministic parts remain mainly to:
+- recover from LLM outages
+- normalize data
+- guarantee valid database writes
+- prevent impossible contract transitions
+
+
+11. Agreement and Contract Model
+
+11.1 Agreement persistence
+
+File:
+- app/services/agreement.py
+
+Collections:
+- `agreements`
+- `agreement_versions`
+- `negotiation_events`
+- `contractor_queue`
+- `interaction_events`
+
+Core model:
+- one agreement holds the live contract state
+- versions store immutable snapshots of terms over time
+- negotiation events store conversational change requests and counteroffers
+- contractor queue tracks pending provider review windows
+
+11.2 Important behavior
+
+`create_agreement(...)`
+- reuses active agreements when appropriate
+- prevents duplicate active agreements for the same client/provider pair
+- creates version 1 with a stored diff from empty terms
+
+`update_agreement_terms(...)`
+- creates a new version only if terms changed
+- records diffs in version metadata
+- logs interaction events
+
+`record_negotiation_event(...)`
+- deduplicates by hash
+- increments negotiation rounds
+
+`set_workflow_state(...)`
+- simple agreement state update helper
+- logs state-change events
+- not the old state machine engine
+
+11.3 Agreement states still used
+
+The system still stores agreement `state` values such as:
 - discovery
 - draft_created
 - pending_contractor
@@ -47,388 +608,574 @@ Current workflow states:
 - signed
 - expired
 
-Current workflow engine:
-- app/services/workflow_engine.py
+These states are still useful for:
+- analytics
+- filtering
+- automation triggers
+- safety checks
 
-What it does now:
-- validates allowed transitions
-- validates allowed actions per state
-- resolves next state from tool/action + context
-- supports guarded reopen loops
-- allows context-aware autonomy instead of one rigid hardcoded sequence
-- logs state transitions into interaction_events
+But they are not the sole controller of the conversation anymore.
 
-Important detail:
-The state machine is still explicit and deterministic, but it is no longer a single static ladder. It now evaluates contextual signals such as:
-- contractor approval presence
-- change requests
-- agreement reached signal
-- confirmation readiness
-- negotiation round limits
 
-4. Agreement Data Model
+12. Messaging Layer
 
-Mongo collections actively used for agreement execution:
-- agreements
-- agreement_versions
-- negotiation_events
-- contractor_queue
-- interaction_events
+12.1 Provider abstraction
 
-Agreement terms support:
+Files:
+- app/services/messaging/provider.py
+- app/services/messaging/meta_provider.py
+- app/services/messaging/service.py
+- app/services/vendor.py
+
+Design:
+- `vendor.py` exposes business-aware message sending helpers
+- messaging service handles dispatch records, retries, and policy enforcement
+- provider abstraction lets the app treat Meta as a backend transport rather than mixing Meta logic into the agent
+
+12.2 Outbound safety
+
+Features:
+- idempotency keys
+- messaging rate limit checks
+- retryable failure tracking
+- delivery status persistence
+- template-required status handling
+
+This matters because an autonomous agent without dispatch controls would become unsafe in production.
+
+
+13. Automation and Follow-Up
+
+13.1 Scheduler
+
+File:
+- app/services/intelligence/automation.py
+
+Runs on startup via `AutomationScheduler` in `app/main.py`.
+
+Cycle responsibilities:
+- detect automation candidates
+- process pending automation events
+- measure automation conversion feedback
+- retry failed notifications
+
+13.2 Triggers
+
+Detected triggers:
+- `agreement_stalled`
+- `contractor_waiting`
+- `client_delayed`
+- `customer_inactive`
+
+13.3 Message generation
+
+Automation messages use:
+- business profile
+- trigger type
+- agreement metadata
+- LLM-generated concise follow-up text
+
+Safety controls:
+- cooldown window
+- max automation messages per day
+- deduped event keys
+
+Business meaning:
+- if a client goes cold after a price or contract
+- or the provider has not answered
+- or a deal is sitting in negotiation
+the system can keep pushing the conversation without requiring manual intervention
+
+
+14. Business Configuration Model
+
+14.1 Why business configuration matters
+
+The system is only as intelligent as the business context it is given.
+
+The following fields are first-class:
+- `business_logic`
+- `sales_persona`
+- `contract_terms_url`
+- `default_offers`
+- `policies`
+
+These turn the model from a generic assistant into a business-specific commercial operator.
+
+14.2 Backend business profile
+
+File:
+- app/services/vendor.py
+
+Business CRUD supports:
+- business metadata
+- phone/channel ownership
+- message limits
+- automation controls
+- commercial context fields
+
+Important functions:
+- `create_business(...)`
+- `update_business(...)`
+- `get_business_by_whatsapp_number(...)`
+- `get_business_by_vendor_phone(...)`
+- `get_business_profile(...)`
+- `send_whatsapp_message(...)`
+
+14.3 Default offer structure
+
+Offers are normalized and stored per business. They are used as commercial starting points rather than rigid quotes.
+
+Typical fields:
+- offer_id
+- title
+- summary
 - scope_of_work
 - price
 - timeline
-- milestones
-- materials
 - conditions
+- active
 
-Relevant files:
-- app/models/agreement.py
-- app/services/agreement.py
-- app/db/mongo.py
 
-Current agreement behavior:
-- draft creation is idempotent
-- agreement versions store term diffs
-- negotiation events are deduplicated
-- contractor queue entries track pending contractor response windows
-- confirmation proof is stored in agreement metadata
+15. Dashboard and Admin Surface
 
-5. Agent Runtime
+15.1 API layer
 
-The planner/tools/memory architecture remains intact and active.
+File:
+- app/routes/api_dashboard.py
 
-Relevant files:
-- app/services/agent/planner.py
-- app/services/agent/tools.py
-- app/services/agent/memory.py
-- app/services/agent/policy.py
-- app/services/agent/controller.py
-- app/services/agent/main_agent.py
-- app/services/agent/validator.py
+Provides:
+- superadmin business management
+- business detail inspection
+- agreement listing
+- analytics
+- activity logs
+- business settings
+- onboarding status
 
-Current active agreement tools:
-- create_agreement_draft
-- send_to_contractor_for_approval
-- contractor_approve
-- update_agreement_terms
-- record_negotiation_event
-- confirm_agreement
-- finalize_contract
-- schedule_followup
+15.2 Dashboard service layer
 
-Current planner behavior:
-- uses workflow state as a first-class control signal
-- does not skip contractor approval
-- does not confirm before agreement
-- does not finalize before confirmation_pending
-- can autonomously choose safe next actions using workflow suggestions
+File:
+- app/services/dashboard.py
 
-6. Contractor Approval and Negotiation
+Responsibilities:
+- aggregate business summaries
+- combine business data with subscription and onboarding state
+- provide admin overview and analytics
+- expose activity logs and vendor activity
 
-Current contractor flow:
-1. draft created
-2. draft sent to contractor
-3. contractor queue entry created
-4. contractor approval or revision updates agreement state
+15.3 Frontend
 
-Current negotiation flow:
-1. client/agent/contractor message recorded
-2. structured change payload stored
-3. agreement version diff stored when terms change
-4. workflow state updates through the workflow engine
-5. negotiation round count incremented
+Files:
+- dashboard/app/(app)/businesses/page.jsx
+- dashboard/app/(app)/overview/page.jsx
+- dashboard/app/(app)/analytics/page.jsx
+- dashboard/app/(app)/vendors/page.jsx
+- dashboard/app/(app)/settings/page.jsx
+- dashboard/lib/api.js
+- dashboard/lib/auth-store.js
 
-Safety controls:
-- no contractor approval may be hallucinated
-- round limit checks exist
-- invalid workflow actions fail instead of mutating state
+Important behavior on the Businesses page:
+- create business
+- edit business metadata
+- edit business logic
+- edit sales persona
+- edit contract terms URL
+- edit default offers
+- inspect onboarding/subscription state
+- inspect recent agreement summary
 
-7. Confirmation and Signing
+This page is operationally important because it is where the service provider context is authored. Without these fields, the agent would not behave like the face of the business.
 
-Current confirmation modes:
-- proof-style confirmation using YES and timestamp/message metadata
-- contract-link mode with finalize_contract into signed
 
-Agreement confirmation data is stored in agreement metadata and last_confirmation fields.
+16. Auth, Roles, and Tenant Boundaries
 
-8. Automation and Analytics
-
-Automation engine remains in use.
-
-Relevant file:
-- app/services/intelligence/automation.py
-
-Current automation triggers:
-- agreement_stalled
-- contractor_waiting
-- client_delayed
-- customer_inactive
-
-Current analytics:
-- agreement_conversion_rate
-- negotiation_success_rate
-- avg_agreement_value
-- repeat_customer_rate
-- value_per_customer
-- automation_success_rate
-
-Relevant file:
-- app/services/intelligence/analytics.py
-
-9. Auth and Superadmin
-
-Auth remains API-driven with:
-- access token issuance
-- refresh token rotation
-- role-based access control
-
-Relevant files:
-- app/routes/api_auth.py
+File:
 - app/services/auth.py
 
-Current roles:
+Roles:
 - superadmin
 - business_admin
 - vendor
 
-Superadmin support is now explicit:
-- a dedicated upsert helper exists in app/services/auth.py
-- a seed script exists at scripts/seed_superadmin.py
+Features:
+- bcrypt password hashing
+- JWT access and refresh tokens
+- refresh token rotation
+- plan-based feature gating
+- seeded superadmin bootstrap
 
-Current seed script usage:
-- python scripts/seed_superadmin.py --email admin@example.com --password "change-me"
+Tenant boundary logic:
+- business admins are constrained to their `business_id`
+- superadmins can see all businesses
 
-Latest seeded superadmin requested in this workspace:
-- email: anas@gmail.com
-- password: anas12345
 
-10. API Surfaces
+17. MongoDB Collections and Purpose
 
-Current active admin/business dashboard APIs are agreement-centric.
+Core collections:
+- `businesses`: tenant config and commercial context
+- `agreements`: live agreement state
+- `agreement_versions`: immutable term versions
+- `negotiation_events`: negotiation turn history
+- `contractor_queue`: pending provider review tracking
+- `conversation_state`: runtime state per business + phone
+- `sales_sessions`: commercial session memory per business + client
+- `chat_history`: raw turn history
+- `conversation_summaries`: compact rolling summaries
+- `semantic_memory`: recallable semantic snippets
+- `customer_profiles`: customer intelligence
+- `customer_learning`: learned behavior/preferences
+- `interaction_events`: important system/business events
+- `agent_traces`: planner/tool/reflection traces
+- `performance_metrics`: numerical metrics
+- `tool_policy_stats`: tool success/failure reinforcement
+- `automation_events`: queued automation actions
+- `automation_log`: sent automation record
+- `automation_runs`: automation outcome tracking
+- `message_dispatch`: outbound delivery/idempotency tracking
+- `webhook_dedupe`: inbound webhook dedupe keys
+- `users`: auth users
+- `refresh_tokens`: refresh session storage
+- `subscriptions`: tenant plan/status
+- `onboarding_states`: onboarding progression
 
-Relevant files:
-- app/routes/api_dashboard.py
-- app/routes/api_subscription.py
+Important index design lives in:
+- app/db/mongo.py
 
-Active admin endpoints include:
-- /api/admin/overview
-- /api/admin/businesses
-- /api/admin/agreements
-- /api/admin/analytics
-- /api/admin/activity
-- /api/admin/vendors
+This file is critical because it defines the shape of production-scale persistence and dedupe behavior.
 
-Active tenant endpoints include:
-- /api/business/me
-- /api/business/agreements
-- /api/business/performance
-- /api/business/settings
-- /api/business/vendors
-- /api/onboarding/status
-- /api/onboarding/step
-- /api/subscription/status
-- /api/subscription/create
 
-11. Frontend / Next.js Dashboard
+18. File Structure Guide
 
-There is an active Next.js dashboard in:
-- dashboard/
+18.1 Backend high-value directories
 
-Current dashboard state:
-- login page uses email/password auth
-- superadmin navigation is functional against current backend APIs
-- business/contractor navigation is aligned to agreement workflows
-- agreement pages replaced old order-oriented live views
-- onboarding page now collects contractor workspace information
-- contractor onboarding landing page includes subscription plan cards
+- `app/main.py`
+  FastAPI app bootstrap
 
-Relevant frontend files:
-- dashboard/app/login/page.jsx
-- dashboard/app/signup/page.jsx
-- dashboard/app/contractor-onboarding/page.jsx
-- dashboard/app/(app)/page.jsx
-- dashboard/app/(app)/agreements/page.jsx
-- dashboard/app/(app)/businesses/page.jsx
-- dashboard/app/(app)/analytics/page.jsx
-- dashboard/app/(app)/vendors/page.jsx
-- dashboard/app/(app)/onboarding/page.jsx
-- dashboard/app/(app)/settings/page.jsx
-- dashboard/components/app-shell.jsx
-- dashboard/components/ui.jsx
-- dashboard/lib/api.js
-- dashboard/lib/auth-store.js
+- `app/routes/`
+  HTTP entrypoints for auth, dashboard, onboarding, WhatsApp
 
-Current frontend limitations:
-- node_modules is not present in the workspace snapshot
-- frontend build was not executed in this turn
+- `app/services/agent/`
+  Main agent runtime, planning, response generation, memory, tools, observability, learning
 
-12. Legacy Code Status
+- `app/services/llm/`
+  OpenAI/Gemini routing and helpers
 
-Active runtime and dashboard paths no longer depend on:
-- cart flow
-- checkout flow
-- product recommendations
-- order-oriented dashboard flows
+- `app/services/messaging/`
+  Provider abstraction, dispatch logic, Meta integration
 
-Deleted earlier in the refactor:
-- app/services/cart_engine.py
-- app/services/order.py
-- app/services/intelligence/recommendations.py
+- `app/services/intelligence/`
+  Automation, analytics, insights, customer profiling
 
-Still present but no longer part of the active agreement runtime path:
-- product/order helpers inside app/services/vendor.py
+- `app/services/agreement.py`
+  Agreement persistence and versioning
 
-These remain as compatibility leftovers and were not removed in this documentation-only turn.
+- `app/services/vendor.py`
+  Tenant/business config and business-aware messaging
 
-13. Validation and Testing Status
+- `app/db/mongo.py`
+  Mongo connection, helpers, indexes, seed data
 
-Backend validation completed in this workspace:
-- python -m unittest tests.test_agent_simulation tests.test_cart_engine tests.test_api_security_and_flow
-- python -m compileall app scripts tests
+- `app/models/agreement.py`
+  Agreement Pydantic models
 
-Passing backend test scope at report time:
+18.2 Frontend high-value directories
+
+- `dashboard/app/`
+  Next.js app router pages
+
+- `dashboard/components/`
+  dashboard UI shell and UI primitives
+
+- `dashboard/lib/`
+  API client and auth store
+
+
+19. File-by-File Implementation Notes
+
+This section highlights the most important implementation files and what to study in each one.
+
+`app/main.py`
+- app lifecycle
+- startup scheduler
+- router registration
+- CORS/rate limit/error handling
+
+`app/routes/whatsapp.py`
+- webhook verification
+- payload normalization
+- dedupe
+- role resolution
+- handoff to agent controller
+- outbound response dispatch
+
+`app/db/mongo.py`
+- Mongo client/database access
+- seed data
+- collection indexes
+- ID generation
+- datetime normalization
+
+`app/services/agent/controller.py`
+- runtime orchestration
+- context build
+- memory mode selection
+- result persistence
+- metrics and traces
+
+`app/services/agent/main_agent.py`
+- bounded step loop
+- planner/tool execution
+- response synthesis
+- reflection and run summary
+
+`app/services/agent/planner.py`
+- current focus calculation
+- route shortcuts
+- LLM planner call
+- guardrails
+- deterministic extraction helpers
+
+`app/services/agent/policy.py`
+- message understanding
+- commercial signals
+- LLM cost-tier selection
+
+`app/services/agent/memory.py`
+- state retrieval
+- memory bundle assembly
+- summary refresh
+- sales session persistence hookup
+
+`app/services/agent/session.py`
+- canonical sales session schema
+- focus inference
+- session patch/merge behavior
+
+`app/services/agent/responder.py`
+- humanized reply generation
+- audience-specific message writing
+
+`app/services/agent/commercial_intelligence.py`
+- structured LLM reasoning for offer matching and negotiation interpretation
+
+`app/services/agent/tools.py`
+- all transactional commercial tools
+- agreement drafting
+- provider review
+- negotiation relay
+- signing
+- follow-up scheduling
+
+`app/services/agreement.py`
+- agreement create/update/versioning
+- state update logging
+- negotiation event persistence
+- provider queue lifecycle
+
+`app/services/intelligence/automation.py`
+- trigger detection
+- queue processing
+- LLM automation copy generation
+- suppression/cooldown logic
+
+`app/services/vendor.py`
+- business CRUD
+- business lookup by numbers
+- business-aware WhatsApp sending
+- business commercial configuration storage
+
+`app/services/dashboard.py`
+- superadmin/business aggregation
+- analytics and activity views
+
+`app/routes/api_dashboard.py`
+- admin/business endpoints and payload schemas
+
+`app/services/auth.py`
+- JWT auth
+- refresh rotation
+- feature access
+- role enforcement
+
+`dashboard/app/(app)/businesses/page.jsx`
+- main frontend editor for business commercial context
+- default offer editor
+- business detail workspace
+
+`dashboard/lib/api.js`
+- browser API client
+- auth header and cookie support
+
+`tests/test_agent_simulation.py`
+- best single file to study runtime expectations
+- agreement lifecycle coverage
+- negotiation/versioning coverage
+- follow-up behavior
+- offer matching tests
+- LLM integration fallback tests
+
+
+20. Key Engineering Decisions
+
+20.1 Session-backed sales state instead of a monolithic workflow engine
+
+Reason:
+- negotiation and question-answer flow is too fluid for a strict graph
+- the business vision requires continuity and reopenability
+
+Result:
+- the system behaves more like a live operator and less like a form wizard
+
+20.2 LLM-led reasoning with deterministic safety rails
+
+Reason:
+- pure rule systems cannot sound human or reason well over complex negotiation
+- pure unconstrained generation is unsafe for contract mutation
+
+Result:
+- good conversational flexibility with transactional safety
+
+20.3 Agreement versions instead of in-place opaque edits
+
+Reason:
+- negotiations change terms repeatedly
+- contract handling needs traceability and proof
+
+Result:
+- version history and diffs are stored cleanly
+
+20.4 Multi-tenant business context at the center
+
+Reason:
+- the same agent runtime must act differently per service provider
+
+Result:
+- business logic, persona, offers, and contract URL are all tenant-configurable
+
+20.5 Meta messaging abstracted behind service/provider layer
+
+Reason:
+- transport concerns should not leak into agent logic
+
+Result:
+- the agent speaks in business terms, not API terms
+
+
+21. How Agentic the System Is
+
+The active system is agentic in a practical engineering sense:
+- it reasons over state, memory, and business context
+- it chooses tool actions dynamically
+- it uses LLMs for judgment-heavy commercial decisions
+- it can answer questions without abandoning the sales flow
+- it persists negotiation memory across turns
+- it follows up automatically
+
+It is not "fully unconstrained autonomy," and that is intentional.
+
+What remains deterministic:
+- database mutations
+- agreement existence and validity checks
+- provider approval requirement
+- signing/finalization state correctness
+- dedupe, rate limits, and retries
+
+Practical conclusion:
+- this is a real agentic transactional system
+- not a static FAQ bot
+- not a pure state machine
+- not a pure freeform autonomous black box either
+
+
+22. Current Limitations and Honest Boundaries
+
+The system is much closer to the intended sales-operator model than a hardcoded bot, but these realities still matter:
+
+- live intelligence quality depends on working OpenAI/Gemini connectivity
+- business logic and default offers must be authored well by the tenant
+- some deterministic extraction still exists as fallback and normalization
+- provider freeform messages can still be ambiguous
+- contract execution still depends on the configured external contract terms/signing URL
+- automation copy quality depends on the LLM path being live
+- some legacy compatibility surfaces remain, such as workflow bookkeeping fields and a few older files not central to the active path
+
+The architecture is ready for an intelligent operator. The final production quality depends on:
+- good prompts
+- clean business context
+- reliable LLM access
+- correct Meta configuration
+
+
+23. Testing and Verification
+
+Primary runtime regression file:
 - tests/test_agent_simulation.py
-- tests/test_cart_engine.py
-- tests/test_api_security_and_flow.py
 
-Covered areas include:
-- workflow transition blocking
-- contractor timeout handling
-- negotiation diff behavior
-- webhook fallback behavior
-- auth token rotation
-- onboarding route behavior
+Covered behaviors include:
+- invalid transition blocking
+- contractor timeout expiry
+- negotiation diff storage
+- signing path consistency
+- policy detection for negotiation
+- question answering without breaking negotiation flow
+- goal tracking completion on finalization
+- follow-up deterministic fallback
+- default offer matching
+- vendor counteroffer term updates
+- LLM offer selection integration
+- LLM provider decision integration
 
-14. Manual Deployment Guide
+Test design note:
+- unit tests patch `call_llm` to simulate unavailable LLMs by default
+- individual tests selectively patch LLM responses for structured commercial reasoning
 
-14.1 Backend Prerequisites
+This means the test suite validates:
+- transactional correctness
+- fallback behavior
+- the structured LLM integration seams
 
-You need:
-- Python 3.13 or compatible Python 3.x
-- MongoDB database
-- Meta WhatsApp Cloud API credentials for production messaging
-- optional OpenAI/Gemini keys if LLM-backed planner behavior is desired
 
-14.2 Backend Environment
+24. Suggested Study Order
 
-Create or update .env with at least:
-- MONGODB_URI
-- MONGODB_DB_NAME
-- MANAGER_SESSION_SECRET
-- META_WHATSAPP_ACCESS_TOKEN
-- META_WHATSAPP_PHONE_NUMBER_ID
-- META_WHATSAPP_VERIFY_TOKEN
-- META_APP_SECRET
+If you want to understand the system deeply, read in this order:
 
-Optional but commonly used:
-- OPENAI_API_KEY
-- GEMINI_API_KEY
-- DEBUG or DEBUG_MODE
-- MANAGER_EMAIL
-- MANAGER_PASSWORD
+1. `app/routes/whatsapp.py`
+2. `app/services/agent/controller.py`
+3. `app/services/agent/main_agent.py`
+4. `app/services/agent/planner.py`
+5. `app/services/agent/policy.py`
+6. `app/services/agent/memory.py`
+7. `app/services/agent/session.py`
+8. `app/services/agent/responder.py`
+9. `app/services/agent/commercial_intelligence.py`
+10. `app/services/agent/tools.py`
+11. `app/services/agreement.py`
+12. `app/services/intelligence/automation.py`
+13. `app/services/vendor.py`
+14. `app/services/dashboard.py`
+15. `dashboard/app/(app)/businesses/page.jsx`
+16. `tests/test_agent_simulation.py`
 
-14.3 Backend Install
+That sequence follows the actual runtime path from message ingress to business configuration to persistence to tests.
 
-From repo root:
 
-1. Create a virtual environment
-   python -m venv .venv
+25. Final Technical Assessment
 
-2. Activate it
-   .venv\Scripts\Activate.ps1
+This codebase is now best understood as:
 
-3. Install dependencies
-   pip install -r requirements.txt
+"A session-backed, memory-backed, LLM-led conversational sales and contract execution platform for service businesses running over WhatsApp."
 
-14.4 Seed Superadmin
+Its distinguishing architecture is:
+- conversational AI front-end over chat
+- persisted commercial memory in MongoDB
+- explicit agreement/version/proof handling
+- provider approval in the loop for binding terms
+- tenant-configured business logic and default offers
+- automation for follow-up and stalled deal recovery
 
-After environment variables are available:
+The system's core engineering pattern is not "hardcoded workflow" and not "fully unconstrained chat model." It is:
 
-1. Seed superadmin
-   python scripts/seed_superadmin.py --email admin@example.com --password "change-me"
+"LLM-guided commercial reasoning on top of deterministic transactional infrastructure."
 
-2. Confirm login later through the dashboard login page
-
-14.5 Run Backend
-
-From repo root:
-- uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-
-Health check:
-- GET http://127.0.0.1:8000/health
-
-14.6 WhatsApp / Meta Manual Setup
-
-For production use:
-1. configure Meta app credentials in .env
-2. expose the backend publicly over HTTPS
-3. point the Meta webhook to the deployed /webhook/whatsapp route
-4. configure verify token to match META_WHATSAPP_VERIFY_TOKEN
-5. ensure the business WhatsApp number is associated with the configured phone number id
-
-14.7 Frontend Install
-
-From repo root:
-
-1. Move into dashboard
-   cd dashboard
-
-2. Install frontend packages
-   npm install
-
-3. Set frontend API base if needed
-   set NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
-
-14.8 Run Frontend
-
-Development:
-- npm run dev
-
-Production build:
-- npm run build
-- npm run start
-
-Default local frontend:
-- http://127.0.0.1:3000
-
-14.9 Manual Local Run Order
-
-Recommended local order:
-1. start MongoDB / confirm Atlas access
-2. export .env values
-3. seed superadmin
-4. start backend on port 8000
-5. start frontend on port 3000
-6. login with seeded superadmin credentials
-
-14.10 Manual Production Deployment Outline
-
-Backend:
-- deploy FastAPI app behind a process manager such as systemd, NSSM, PM2 with Python, or a container platform
-- run uvicorn behind a reverse proxy or managed ingress
-- inject .env values through the host or platform secret manager
-- ensure outbound access to MongoDB and Meta APIs
-
-Frontend:
-- build the Next.js app from dashboard/
-- host it on a Node-capable platform or static-capable platform with server support for Next.js app routing
-- configure NEXT_PUBLIC_API_BASE_URL to the backend public URL
-
-Database:
-- use MongoDB Atlas or a managed Mongo deployment
-- create indexes by letting the app initialize on startup
-
-15. Current Summary
-
-Current state of the project:
-- backend is agreement-first and workflow-driven
-- planner/tools/memory architecture is preserved
-- Meta messaging/webhook path is preserved
-- superadmin auth now has a dedicated seed path
-- dashboard is aligned to agreement and contractor workflows
-- contractor onboarding and plan selection pages exist
-- backend tests are passing
-
-This repository currently represents a WhatsApp-based conversational contract system with a deterministic but context-aware agreement workflow engine and a functional admin/tenant dashboard surface.
+That is the central design decision that shapes the whole repository.

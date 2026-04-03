@@ -15,6 +15,7 @@ from app.core.settings import get_settings
 from app.db.database import init_db
 from app.db.mongo import get_mongo_database
 from app.routes.api_auth import router as api_auth_router
+from app.routes.contracts import router as contracts_router
 from app.routes.api_dashboard import router as api_dashboard_router
 from app.routes.api_subscription import router as api_subscription_router
 from app.routes.onboarding import router as onboarding_router
@@ -90,6 +91,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 app.include_router(onboarding_router)
 app.include_router(whatsapp_router)
 app.include_router(api_auth_router)
+app.include_router(contracts_router)
 app.include_router(api_dashboard_router)
 app.include_router(api_subscription_router)
 

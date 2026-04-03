@@ -3,7 +3,7 @@ import Providers from "./providers";
 
 export const metadata = {
   title: "Conversational Contract Console",
-  description: "Superadmin and contractor workflow dashboard for the WhatsApp agreement engine"
+  description: "Unified superadmin and service-provider operations frontend for the WhatsApp agreement engine"
 };
 
 export default function RootLayout({ children }) {

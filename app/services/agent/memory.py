@@ -11,6 +11,8 @@ from app.services.agent.semantic_memory import remember, retrieve, summarize_for
 from app.services.intelligence.analytics import get_business_metrics
 from app.services.intelligence.customer_profile import get_customer_profile
 from app.services.intelligence.insights import generate_insights
+from app.services.multimodal import list_client_media_assets
+from app.services.requirements_intelligence import build_client_requirements_intelligence
 from app.services.state import append_history, get_conversation_state, get_recent_history, update_last_language
 from app.services.vendor import get_business_profile
 
@@ -23,7 +25,7 @@ DEFAULT_STATE = {
     "lastLanguage": "english",
     "lastMessage": "",
     "workflow": {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""},
-    "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None},
+    "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None, "contract_context": {}},
     "customer_summary": "",
     "intent_history": [],
     "uncertainty": {"score": 0.0, "reason": ""},
@@ -38,7 +40,7 @@ DEFAULT_STATE = {
     "memory_version": 4,
     "runtime_state": {
         "workflow": {"name": "", "stage": "", "required_slots": [], "filled_slots": {}, "next_question": ""},
-        "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None},
+        "agreement_context": {"agreement_id": "", "client_phone": "", "contractor_phone": "", "phase": "discovery", "state": "discovery", "terms": {}, "updated_at": None, "contract_context": {}},
         "goal": {"goal_type": "", "goal_text": "", "status": "idle", "current_plan": [], "completed_steps": [], "progress_score": 0.0, "last_updated_at": None},
         "pending_actions": [],
     },
@@ -85,6 +87,7 @@ def build_memory_bundle(phone: str, business_id: str, state: Dict[str, Any], sty
     business = get_business_profile(business_id)
     semantic_rows = retrieve(phone, business_id, query=_semantic_query(state, summary, learning), limit=6)
     automation_rows = list(get_collection("automation_log").find({"business_id": business_id, "phone": phone}).sort("created_at", -1).limit(4))
+    client_intelligence = build_client_requirements_intelligence(phone, business_id=business_id, state=state)
     return summarize_memory_payload(history=history[-8:], summary=summary, profile=profile, learning=learning, state=state) | {
         "recent_events": [_serialize_event(row) for row in events],
         "business": {
@@ -101,6 +104,8 @@ def build_memory_bundle(phone: str, business_id: str, state: Dict[str, Any], sty
         "automation": {"recent_messages": [_serialize_event(row) for row in automation_rows]},
         "business_insights": generate_insights(business_id)[:3],
         "performance_metrics": get_business_metrics(business_id).get("performance", {}),
+        "client_intelligence": client_intelligence,
+        "media_assets": list_client_media_assets(business_id, phone, limit=8),
         "goal_tracking": state.get("goal_tracking", {}),
         "feedback": state.get("feedback", {}),
         "sales_session": summarize_sales_session(state.get("sales_session") or {}),
@@ -264,8 +269,8 @@ def _goal_text(intent: str, user_message: str) -> str:
         "pending_contractor": "Wait for explicit service-provider approval before presenting terms.",
         "contractor_approved": "The provider approved the current offer. Present it clearly and handle objections.",
         "negotiation": "Revise terms safely until both sides align.",
-        "agreed": "Move the aligned deal into signing with the external contract link.",
-        "confirmation_pending": "Get the agreement signed and confirmed.",
+        "agreed": "Convert the aligned deal into a clear dispute-resistant contract before signing.",
+        "confirmation_pending": "Get the reviewed contract digitally signed and confirmed.",
         "followup": "Nudge the lead without losing momentum or context.",
         "post_agreement": "Support post-agreement communication.",
     }

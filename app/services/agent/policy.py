@@ -84,7 +84,7 @@ def analyze_message(message: str, *, user: Dict[str, Any], state: Dict[str, Any]
         "hard_reject": hard_reject,
         "transactional_intent": price_signal or change_signal or acceptance_signal or delay_signal or any(word in lowered for word in {"sign", "contract", "approve"}),
         "mentioned_budget": _extract_budget_signal(lowered),
-        "provider_message": str(user.get("role") or "") == "vendor",
+        "provider_message": str(user.get("role") or "") in {"service_provider", "vendor"},
         "session_focus": session_focus or workflow_state,
         "consultation_pending": str((sales_session.get("provider_consultation") or {}).get("status") or "") == "awaiting",
         "provider_approved_offer": bool((sales_session.get("active_offer") or {}).get("provider_approved")),
@@ -104,6 +104,7 @@ def build_strategy(*, user: Dict[str, Any], profile: Dict[str, Any], analysis: D
         "feedback_bias": (state.get("feedback") or {}).get("sentiment", "neutral"),
         "phase": phase,
         "session_focus": (state.get("sales_session") or {}).get("current_focus", phase),
+        "provider_must_approve": True,
         "contractor_must_approve": True,
         "sales_persona": profile.get("sales_persona", ""),
     }

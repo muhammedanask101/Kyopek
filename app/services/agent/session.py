@@ -50,6 +50,14 @@ DEFAULT_SALES_SESSION: Dict[str, Any] = {
         "latest_provider_position": "",
         "last_counter_offer": {},
     },
+    "contract_review": {
+        "ready_for_signing": False,
+        "score": 0.0,
+        "pending_items": [],
+        "next_questions": [],
+        "headline": "",
+        "summary": "",
+    },
     "signing": {
         "contract_terms_url": "",
         "contract_sent_at": None,
@@ -103,7 +111,7 @@ def normalize_sales_session(document: Dict[str, Any] | None) -> Dict[str, Any]:
     for key, value in raw.items():
         if key not in session or not isinstance(session[key], dict):
             session[key] = value
-    for key in {"lead", "active_offer", "provider_consultation", "negotiation", "signing", "reminders", "meta"}:
+    for key in {"lead", "active_offer", "provider_consultation", "negotiation", "contract_review", "signing", "reminders", "meta"}:
         if isinstance(raw.get(key), dict):
             session[key].update(raw[key])
     if not session.get("business_id"):
@@ -170,6 +178,7 @@ def summarize_sales_session(session: Dict[str, Any]) -> Dict[str, Any]:
             "latest_client_position": normalized["negotiation"].get("latest_client_position"),
             "latest_provider_position": normalized["negotiation"].get("latest_provider_position"),
         },
+        "contract_review": normalized.get("contract_review", {}),
         "signing": normalized.get("signing", {}),
     }
 

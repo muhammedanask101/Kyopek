@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from app.db.mongo import get_collection, utc_now
 from app.services.agent.learning import (
     get_learning_profile,
     record_event,
@@ -22,6 +23,7 @@ from app.services.agent.memory import (
 )
 from app.services.agent.observability import log_agent_trace
 from app.services.agent.reflection import infer_feedback_signal
+from app.services.evidence_graph import record_evidence_entry
 from app.services.llm import safe_user_facing_text
 from app.services.agent.executor import handle_pending_action
 from app.services.intelligence.customer_profile import get_customer_profile, update_last_active
@@ -35,6 +37,16 @@ def _log_controller(event: str, **details: Any) -> None:
 async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     business_id = user.get("business_id")
     state = get_state(user["phone"], business_id)
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=str((state.get("agreement_context") or {}).get("agreement_id") or ""),
+        phone=user["phone"],
+        entry_type="client_message" if str(user.get("role") or "customer") == "customer" else "provider_message",
+        role=str(user.get("role") or "customer"),
+        title="Inbound message",
+        content=str(message or "").strip(),
+        metadata={"workflow_stage": str((state.get("workflow") or {}).get("stage") or "")},
+    )
     _log_controller("incoming_message_start", phone=user.get("phone"), role=user.get("role"), business_id=business_id, message_preview=message[:240], workflow=(state.get("workflow") or {}).get("stage"), goal=(state.get("goal_tracking") or {}).get("goal_type"))
 
     pending_reply = handle_pending_action(message, user, state)
@@ -115,6 +127,17 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     persist_state(user["phone"], business_id, updated_state, user["role"])
 
     save_turn(user["phone"], message, result.reply, business_id)
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=str((updated_state.get("agreement_context") or {}).get("agreement_id") or ""),
+        phone=user["phone"],
+        entry_type="assistant_message",
+        role="assistant",
+        title="Agent reply",
+        content=result.reply,
+        metadata={"intent": result.intent},
+    )
+    _maybe_record_dispute_signal(message=message, state=updated_state, business_id=business_id, phone=user["phone"])
     store_turn_memories(
         user["phone"],
         business_id,
@@ -194,3 +217,21 @@ async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:
     )
     _log_controller("incoming_message_complete", phone=user.get("phone"), intent=result.intent, uncertainty=result.metrics.get("uncertainty"), goal_status=(updated_state.get("goal_tracking") or {}).get("status"))
     return result.reply
+
+
+def _maybe_record_dispute_signal(*, message: str, state: Dict[str, Any], business_id: str, phone: str) -> None:
+    stage = str((state.get("workflow") or {}).get("stage") or "")
+    if stage != "signed":
+        return
+    lowered = str(message or "").lower()
+    if not any(token in lowered for token in {"issue", "problem", "complaint", "wrong", "promised", "not agreed", "delay", "dispute", "not what"}):
+        return
+    get_collection("interaction_events").insert_one(
+        {
+            "business_id": business_id,
+            "phone": phone,
+            "kind": "dispute_signal",
+            "payload": {"message": str(message or "").strip(), "agreement_id": str((state.get("agreement_context") or {}).get("agreement_id") or "")},
+            "created_at": utc_now(),
+        }
+    )

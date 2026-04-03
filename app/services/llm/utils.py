@@ -95,7 +95,29 @@ def detect_language_style(message: str) -> str:
     if re.search(r"[\u0D00-\u0D7F]", message):
         return "malayalam"
     lowered = message.lower()
-    manglish_markers = ["cheyyu", "cheythu", "ayi", "undo", "venam", "vende", "nale", "innu", "entha", "ningalude", "sheri"]
+    manglish_markers = [
+        "cheyyu",
+        "cheythu",
+        "ayi",
+        "undo",
+        "venam",
+        "vende",
+        "nale",
+        "innu",
+        "entha",
+        "ningalude",
+        "sheri",
+        "alle",
+        "avide",
+        "korachu",
+        "vegam",
+        "pettennu",
+        "patti",
+        "parayu",
+        "onnu",
+        "varumo",
+        "edukkam",
+    ]
     if any(token in lowered for token in manglish_markers):
         return "manglish"
     return "english"

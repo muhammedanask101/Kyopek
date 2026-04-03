@@ -26,7 +26,7 @@ export default function OnboardingPage() {
   const queryClient = useQueryClient();
   const [profile, setProfile] = useState({
     name: "",
-    business_type: "service_contractor",
+    business_type: "service_business",
     contact_phone: "",
     address: "",
     description: "",
@@ -128,7 +128,7 @@ export default function OnboardingPage() {
           </div>
         </Panel>
         <div className="grid gap-6">
-          <Panel title="Business profile" subtitle="These details feed the runtime workspace and contract worker-facing messaging.">
+          <Panel title="Business profile" subtitle="These details feed the runtime workspace and service-provider-facing messaging.">
             {settingsMutation.error ? <InlineNotice tone="error">{settingsMutation.error.message}</InlineNotice> : null}
             <form
               className="grid gap-4 lg:grid-cols-2"

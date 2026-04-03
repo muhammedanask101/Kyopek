@@ -31,6 +31,7 @@ export default function AnalyticsPage() {
   const data = query.data || {};
   const overview = data.overview || {};
   const metrics = data.metrics || {};
+  const evalMetrics = data.eval || metrics.eval || {};
   const distributionSource = useMemo(() => {
     if (isSuperadmin) {
       return selectedBusinessId ? metrics.segment_snapshot?.segment_counts || {} : overview.agreement_status_breakdown || {};
@@ -74,13 +75,20 @@ export default function AnalyticsPage() {
           </>
         ) : (
           <>
-            <MiniStat label="Total agreements" value={metrics.total_agreements || 0} />
-            <MiniStat label="Agreement conversion" value={formatPercent(metrics.agreement_conversion_rate)} />
-            <MiniStat label="Negotiation success" value={formatPercent(metrics.negotiation_success_rate)} />
-            <MiniStat label="Messages" value={metrics.total_messages || 0} />
+            <MiniStat label="Close rate" value={formatPercent(evalMetrics.close_rate)} />
+            <MiniStat label="Median turns" value={Number(evalMetrics.median_turns_to_signature || 0).toFixed(1)} />
+            <MiniStat label="Unsigned promise rate" value={formatPercent(evalMetrics.unsigned_promise_rate)} />
+            <MiniStat label="Dispute rate" value={formatPercent(evalMetrics.dispute_rate)} />
           </>
         )}
       </div>
+      {!isSuperadmin ? (
+        <div className="grid gap-4 md:grid-cols-3">
+          <MiniStat label="Clarifications" value={evalMetrics.clarification_count || 0} />
+          <MiniStat label="Amendment rate" value={formatPercent(evalMetrics.amendment_rate)} />
+          <MiniStat label="Negotiation success" value={formatPercent(metrics.performance?.negotiation_success_rate ?? metrics.negotiation_success_rate)} />
+        </div>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-[1.18fr_0.82fr]">
         <Panel title="Agreement trendline" subtitle="Creation and signed outcomes over time.">
           <TrendChart data={data.agreement_trends || []} />

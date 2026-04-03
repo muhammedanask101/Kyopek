@@ -20,7 +20,7 @@ def get_admin_overview() -> dict[str, Any]:
         "active_businesses": sum(1 for business in businesses if business.get("active", True)),
         "agreements": len(agreements),
         "signed_agreements": sum(1 for row in agreements if row.get("state") == "signed"),
-        "contractors": len({str(row.get("contractor_phone") or "") for row in agreements if row.get("contractor_phone")}),
+        "service_providers": len({str(row.get("contractor_phone") or "") for row in agreements if row.get("contractor_phone")}),
         "agreement_status_breakdown": dict(state_counts),
         "recent_activity_count": get_collection("interaction_events").count_documents({}),
     }
@@ -93,10 +93,18 @@ def query_agreements(
             "business_id": row.get("business_id"),
             "agreement_id": row.get("agreement_id"),
             "client_phone": row.get("client_phone"),
+            "service_provider_phone": row.get("provider_phone") or row.get("contractor_phone"),
             "contractor_phone": row.get("contractor_phone"),
             "state": row.get("state"),
             "current_version": int(row.get("current_version", 0)),
             "negotiation_rounds": int(row.get("negotiation_rounds", 0)),
+            "contract_ready": bool(((row.get("contract_context") or {}).get("readiness") or {}).get("ready")),
+            "contract_pending_items": list((((row.get("contract_context") or {}).get("readiness") or {}).get("pending_items") or [])),
+            "contract_summary": str((row.get("contract_context") or {}).get("summary") or ""),
+            "progression_risk": dict((row.get("contract_context") or {}).get("progression_risk") or {}),
+            "evidence_summary": dict(row.get("evidence_summary") or {}),
+            "contract_link": str((row.get("signing") or {}).get("contract_link") or ""),
+            "signed_at": to_iso(parse_datetime((row.get("signing") or {}).get("signed_at"))),
             "created_at": to_iso(parse_datetime(row.get("created_at"))),
             "updated_at": to_iso(parse_datetime(row.get("updated_at"))),
         }
@@ -131,11 +139,11 @@ def get_usage_summary(business_id: str = "") -> dict[str, Any]:
         "messages": get_collection("chat_history").count_documents(history_query),
         "agreements": get_collection("agreements").count_documents(query),
         "customers": len(get_collection("agreements").distinct("client_phone", query)),
-        "contractors": len(get_collection("agreements").distinct("contractor_phone", query)),
+        "service_providers": len(get_collection("agreements").distinct("contractor_phone", query)),
     }
 
 
-def list_vendor_activity(business_id: str = "") -> list[dict[str, Any]]:
+def list_service_provider_activity(business_id: str = "") -> list[dict[str, Any]]:
     businesses = [get_business_by_id(business_id)] if business_id else list_businesses()
     results = []
     for business in businesses:
@@ -146,6 +154,7 @@ def list_vendor_activity(business_id: str = "") -> list[dict[str, Any]]:
             {
                 "business_id": current_business_id,
                 "business_name": business.get("name"),
+                "service_provider_phone": business.get("service_provider_phone") or business.get("vendor_phone"),
                 "vendor_phone": business.get("vendor_phone"),
                 "whatsapp_number": business.get("whatsapp_number"),
                 "activity": {
@@ -154,11 +163,15 @@ def list_vendor_activity(business_id: str = "") -> list[dict[str, Any]]:
                     "confirmation_pending": get_collection("agreements").count_documents({"business_id": current_business_id, "state": "confirmation_pending"}),
                     "queued_notifications": get_collection("vendor_notification_queue").count_documents({"business_id": current_business_id, "status": "pending"}),
                     "last_agreement_at": _latest_timestamp("agreements", {"business_id": current_business_id}),
-                    "last_trace_at": _latest_timestamp("agent_traces", {"business_id": current_business_id, "phone": business.get("vendor_phone")}),
+                    "last_trace_at": _latest_timestamp("agent_traces", {"business_id": current_business_id, "phone": business.get("service_provider_phone") or business.get("vendor_phone")}),
                 },
             }
         )
     return results
+
+
+def list_vendor_activity(business_id: str = "") -> list[dict[str, Any]]:
+    return list_service_provider_activity(business_id)
 
 
 def get_activity_logs(business_id: str, phone: str = "") -> dict[str, Any]:
@@ -252,11 +265,12 @@ def update_onboarding_state(business_id: str, *, step: str, mark_complete: bool 
 
 
 def create_business_with_subscription(payload: dict[str, Any]) -> dict[str, Any]:
+    service_provider_phone = str(payload.get("service_provider_phone") or payload.get("vendor_phone") or "").strip()
     business = create_business(
         name=str(payload.get("name") or "").strip(),
         slug=str(payload.get("slug") or "").strip() or None,
         whatsapp_number=str(payload.get("whatsapp_number") or "").strip(),
-        vendor_phone=str(payload.get("vendor_phone") or "").strip(),
+        vendor_phone=service_provider_phone,
         business_type=str(payload.get("business_type") or "service").strip(),
         description=str(payload.get("description") or "").strip(),
         address=str(payload.get("address") or "").strip(),
@@ -284,12 +298,15 @@ def create_business_with_subscription(payload: dict[str, Any]) -> dict[str, Any]
 
 
 def update_business_with_context(business_id: str, payload: dict[str, Any]) -> Optional[dict[str, Any]]:
+    service_provider_phone = payload.get("service_provider_phone")
+    if service_provider_phone is None:
+        service_provider_phone = payload.get("vendor_phone")
     updated = update_business(
         business_id,
         name=payload.get("name"),
         slug=payload.get("slug"),
         whatsapp_number=payload.get("whatsapp_number"),
-        vendor_phone=payload.get("vendor_phone"),
+        vendor_phone=service_provider_phone,
         business_type=payload.get("business_type"),
         description=payload.get("description"),
         address=payload.get("address"),
@@ -326,6 +343,7 @@ def get_business_settings(business_id: str) -> dict[str, Any]:
         "address": business.get("address"),
         "hours": business.get("hours"),
         "contact_phone": business.get("contact_phone"),
+        "service_provider_phone": business.get("service_provider_phone") or business.get("vendor_phone"),
         "vendor_phone": business.get("vendor_phone"),
         "whatsapp_number": business.get("whatsapp_number"),
         "support_details": business.get("support_details"),
@@ -343,6 +361,9 @@ def get_business_settings(business_id: str) -> dict[str, Any]:
 
 
 def update_business_settings(business_id: str, payload: dict[str, Any]) -> Optional[dict[str, Any]]:
+    service_provider_phone = payload.get("service_provider_phone")
+    if service_provider_phone is None:
+        service_provider_phone = payload.get("vendor_phone")
     updated = update_business(
         business_id,
         name=payload.get("name"),
@@ -351,6 +372,7 @@ def update_business_settings(business_id: str, payload: dict[str, Any]) -> Optio
         address=payload.get("address"),
         hours=payload.get("hours"),
         contact_phone=payload.get("contact_phone"),
+        vendor_phone=service_provider_phone,
         support_details=payload.get("support_details"),
         policies=payload.get("policies"),
         delivery_info=payload.get("delivery_info"),

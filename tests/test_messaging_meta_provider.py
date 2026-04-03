@@ -169,6 +169,33 @@ class MetaProviderTests(unittest.TestCase):
         self.assertEqual(parsed["status"], "delivered")
         self.assertEqual(parsed["message_id"], "wamid.sent")
 
+    def test_meta_parse_image_attachment(self) -> None:
+        payload = {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "metadata": {"display_phone_number": "+91 99999 99999"},
+                                "messages": [
+                                    {
+                                        "id": "wamid.img",
+                                        "from": "919876543210",
+                                        "type": "image",
+                                        "image": {"id": "media_1", "mime_type": "image/jpeg", "caption": "Front gate damage"},
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+        parsed = MetaProvider().parse_incoming(payload)
+        self.assertEqual(parsed["type"], "image")
+        self.assertEqual(parsed["attachments"][0]["media_id"], "media_1")
+        self.assertEqual(parsed["attachments"][0]["caption"], "Front gate damage")
+
     def test_provider_factory_defaults_to_meta(self) -> None:
         with patch.dict(os.environ, {"MESSAGING_PROVIDER": "meta"}, clear=False):
             get_settings.cache_clear()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import Counter
 from datetime import timedelta
+from statistics import median
 from typing import Any, Dict, List
 
 from app.db.mongo import get_collection, utc_now
@@ -27,10 +28,23 @@ def get_business_metrics(business_id: str) -> Dict[str, Any]:
     agreement_conversion_rate = sum(1 for row in agreements if row.get("state") in {"agreed", "confirmation_pending", "signed"}) / max(leads, 1)
     negotiated = [row for row in agreements if int(row.get("negotiation_rounds") or 0) > 0]
     negotiation_success_rate = sum(1 for row in negotiated if row.get("state") in {"agreed", "confirmation_pending", "signed"}) / max(len(negotiated), 1)
+    signed_agreements = [row for row in agreements if row.get("state") == "signed"]
+    close_rate = len(signed_agreements) / max(leads, 1)
+    median_turns_to_signature = _median_turns_to_signature(business_id, signed_agreements)
+    clarification_count = get_collection("interaction_events").count_documents({"business_id": business_id, "kind": "contract_clarification_requested"})
+    unsigned_promise_rate = _unsigned_promise_rate(signed_agreements)
+    amendment_rate = _amendment_rate(business_id, agreements)
+    dispute_rate = _dispute_rate(business_id, signed_agreements)
 
     performance = {
         "agreement_conversion_rate": round(agreement_conversion_rate, 4),
         "negotiation_success_rate": round(negotiation_success_rate, 4),
+        "close_rate": round(close_rate, 4),
+        "median_turns_to_signature": round(median_turns_to_signature, 2),
+        "clarification_count": float(clarification_count),
+        "unsigned_promise_rate": round(unsigned_promise_rate, 4),
+        "amendment_rate": round(amendment_rate, 4),
+        "dispute_rate": round(dispute_rate, 4),
         "avg_agreement_value": round(avg_agreement_value, 2),
         "repeat_customer_rate": round(repeat_customers, 4),
         "value_per_customer": round(value_per_customer, 2),
@@ -44,6 +58,14 @@ def get_business_metrics(business_id: str) -> Dict[str, Any]:
         "avg_agreement_value": round(avg_agreement_value, 2),
         "total_customers": len(customers),
         "segment_snapshot": get_segment_snapshot(business_id),
+        "eval": {
+            "close_rate": round(close_rate, 4),
+            "median_turns_to_signature": round(median_turns_to_signature, 2),
+            "clarification_count": int(clarification_count),
+            "unsigned_promise_rate": round(unsigned_promise_rate, 4),
+            "amendment_rate": round(amendment_rate, 4),
+            "dispute_rate": round(dispute_rate, 4),
+        },
         "performance": performance | _performance_metrics(business_id),
     }
 
@@ -82,7 +104,7 @@ def _performance_metrics(business_id: str) -> Dict[str, Any]:
         "latest": {
             key: round(value, 4)
             for key, value in latest.items()
-            if key in {"agreement_conversion_rate", "negotiation_success_rate", "avg_agreement_value", "repeat_customer_rate", "value_per_customer", "automation_success_rate"}
+            if key in {"agreement_conversion_rate", "negotiation_success_rate", "close_rate", "median_turns_to_signature", "clarification_count", "unsigned_promise_rate", "amendment_rate", "dispute_rate", "avg_agreement_value", "repeat_customer_rate", "value_per_customer", "automation_success_rate"}
         },
     }
 
@@ -129,3 +151,57 @@ def _store_performance_snapshot(business_id: str, metrics: Dict[str, float]) -> 
 def _agreement_value(agreement: Dict[str, Any]) -> float:
     version = get_collection("agreement_versions").find_one({"agreement_id": agreement.get("agreement_id")}, sort=[("version_number", -1)]) or {}
     return float((version.get("terms") or {}).get("price", 0.0))
+
+
+def _median_turns_to_signature(business_id: str, signed_agreements: List[Dict[str, Any]]) -> float:
+    counts: List[int] = []
+    for agreement in signed_agreements:
+        phone = str(agreement.get("client_phone") or "")
+        if not phone:
+            continue
+        signed_at = ((agreement.get("signing") or {}).get("signed_at")) or agreement.get("updated_at")
+        query = {"business_id": business_id, "phone": phone}
+        if signed_at:
+            query["created_at"] = {"$lte": signed_at}
+        count = get_collection("chat_history").count_documents(query)
+        if count > 0:
+            counts.append(count)
+    return float(median(counts)) if counts else 0.0
+
+
+def _unsigned_promise_rate(signed_agreements: List[Dict[str, Any]]) -> float:
+    if not signed_agreements:
+        return 0.0
+    flagged = sum(1 for row in signed_agreements if int((row.get("evidence_summary") or {}).get("unsigned_promise_count") or 0) > 0)
+    return flagged / max(len(signed_agreements), 1)
+
+
+def _amendment_rate(business_id: str, agreements: List[Dict[str, Any]]) -> float:
+    if not agreements:
+        return 0.0
+    signed_change_orders = {
+        str(row.get("agreement_id") or "")
+        for row in get_collection("change_orders").find({"business_id": business_id, "status": "signed"})
+    }
+    amended = 0
+    for agreement in agreements:
+        if int(agreement.get("current_version") or 0) > 1 or str(agreement.get("agreement_id") or "") in signed_change_orders:
+            amended += 1
+    return amended / max(len(agreements), 1)
+
+
+def _dispute_rate(business_id: str, signed_agreements: List[Dict[str, Any]]) -> float:
+    if not signed_agreements:
+        return 0.0
+    disputed = 0
+    for agreement in signed_agreements:
+        if get_collection("interaction_events").count_documents(
+            {
+                "business_id": business_id,
+                "kind": "dispute_signal",
+                "payload.agreement_id": str(agreement.get("agreement_id") or ""),
+            },
+            limit=1,
+        ):
+            disputed += 1
+    return disputed / max(len(signed_agreements), 1)

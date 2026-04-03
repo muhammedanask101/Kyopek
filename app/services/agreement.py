@@ -189,7 +189,7 @@ def record_negotiation_event(
         "event_hash": payload_hash,
     }
     get_collection("negotiation_events").insert_one(event)
-    if sender in {"client", "contractor", "vendor"}:
+    if sender in {"client", "contractor", "service_provider", "vendor"}:
         get_collection("agreements").update_one(
             {"agreement_id": agreement_id, "business_id": business_id},
             {"$inc": {"negotiation_rounds": 1}, "$set": {"updated_at": utc_now()}},

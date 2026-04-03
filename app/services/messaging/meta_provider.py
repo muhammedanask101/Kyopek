@@ -132,6 +132,9 @@ class MetaProvider:
             button_reply = interactive.get("button_reply") or {}
             list_reply = interactive.get("list_reply") or {}
             text_body = str(button_reply.get("title") or list_reply.get("title") or "").strip()
+        attachments = self._extract_attachments(message_type, message)
+        if not text_body and attachments:
+            text_body = str((attachments[0] or {}).get("caption") or (attachments[0] or {}).get("label") or "").strip()
         if not sender:
             raise HTTPException(status_code=400, detail="Missing Meta WhatsApp sender.")
         return {
@@ -139,9 +142,56 @@ class MetaProvider:
             "to": normalize_phone(str((value.get("metadata") or {}).get("display_phone_number") or "")),
             "message": text_body,
             "type": message_type,
+            "attachments": attachments,
             "event_type": "message",
             "message_id": str(message.get("id") or "").strip(),
             "raw": payload,
+        }
+
+    def get_media_metadata(self, media_id: str) -> Dict[str, Any]:
+        settings = get_settings()
+        if not settings.meta_whatsapp_access_token:
+            raise MetaProviderError("Meta access token is required to fetch media metadata.", retryable=False)
+        url = f"https://graph.facebook.com/{settings.meta_graph_api_version}/{media_id}"
+        request = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {settings.meta_whatsapp_access_token}"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")
+            raise MetaProviderError(f"Meta media metadata failed: {exc.code} {detail}", retryable=exc.code in {408, 429, 500, 502, 503, 504}, status_code=exc.code) from exc
+        except urllib.error.URLError as exc:
+            raise MetaProviderError(f"Meta media metadata failed: {exc.reason}", retryable=True) from exc
+
+    def download_media(self, media_id: str) -> Dict[str, Any]:
+        metadata = self.get_media_metadata(media_id)
+        url = str(metadata.get("url") or "").strip()
+        if not url:
+            raise MetaProviderError("Meta media URL missing.", retryable=False)
+        settings = get_settings()
+        request = urllib.request.Request(
+            url,
+            headers={"Authorization": f"Bearer {settings.meta_whatsapp_access_token}"},
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=45) as response:
+                data = response.read()
+                content_type = response.headers.get("Content-Type", str(metadata.get("mime_type") or "application/octet-stream"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")
+            raise MetaProviderError(f"Meta media download failed: {exc.code} {detail}", retryable=exc.code in {408, 429, 500, 502, 503, 504}, status_code=exc.code) from exc
+        except urllib.error.URLError as exc:
+            raise MetaProviderError(f"Meta media download failed: {exc.reason}", retryable=True) from exc
+        return {
+            "media_id": media_id,
+            "content_type": content_type,
+            "data": data,
+            "metadata": metadata,
         }
 
     async def validate_webhook(self, request: Request) -> Optional[str]:
@@ -179,3 +229,54 @@ class MetaProvider:
         if not isinstance(value, dict):
             raise HTTPException(status_code=400, detail="Invalid Meta WhatsApp webhook payload.")
         return value
+
+    def _extract_attachments(self, message_type: str, message: Dict[str, Any]) -> list[dict[str, Any]]:
+        attachment_payload = dict(message.get(message_type) or {})
+        if message_type in {"text", "button", "interactive"}:
+            return []
+        if message_type in {"image", "audio", "video", "document", "sticker"}:
+            return [
+                {
+                    "kind": message_type,
+                    "media_id": str(attachment_payload.get("id") or "").strip(),
+                    "mime_type": str(attachment_payload.get("mime_type") or "").strip(),
+                    "sha256": str(attachment_payload.get("sha256") or "").strip(),
+                    "caption": str(attachment_payload.get("caption") or "").strip(),
+                    "filename": str(attachment_payload.get("filename") or "").strip(),
+                    "voice": bool(attachment_payload.get("voice", False)),
+                    "label": f"{message_type.title()} received",
+                }
+            ]
+        if message_type == "location":
+            return [
+                {
+                    "kind": "location",
+                    "latitude": attachment_payload.get("latitude"),
+                    "longitude": attachment_payload.get("longitude"),
+                    "name": str(attachment_payload.get("name") or "").strip(),
+                    "address": str(attachment_payload.get("address") or "").strip(),
+                    "label": "Location shared",
+                }
+            ]
+        if message_type == "contacts":
+            contacts = []
+            for contact in list(message.get("contacts") or []):
+                contacts.append(
+                    {
+                        "kind": "contact",
+                        "name": str(((contact.get("name") or {}).get("formatted_name") or "")).strip(),
+                        "phones": [str((row or {}).get("phone") or "").strip() for row in list(contact.get("phones") or []) if str((row or {}).get("phone") or "").strip()],
+                        "label": "Contact shared",
+                    }
+                )
+            return contacts
+        if message_type == "reaction":
+            return [
+                {
+                    "kind": "reaction",
+                    "emoji": str(attachment_payload.get("emoji") or "").strip(),
+                    "message_id": str(attachment_payload.get("message_id") or "").strip(),
+                    "label": "Reaction received",
+                }
+            ]
+        return [{"kind": message_type, "label": f"{message_type.title()} received"}]

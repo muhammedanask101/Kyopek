@@ -203,6 +203,12 @@ export function MetricBarChart({ data, xKey = "name", barKey = "count", color = 
 
 export function StatusBadge({ value }) {
   const normalized = String(value || "unknown").toLowerCase();
+  const label =
+    normalized === "pending_contractor"
+      ? "pending provider"
+      : normalized === "contractor_approved"
+        ? "provider approved"
+        : normalized.replaceAll("_", " ");
   const palette =
     normalized === "signed"
       ? "bg-[#dff3e7] text-[#1d6d48]"
@@ -215,7 +221,7 @@ export function StatusBadge({ value }) {
             : normalized === "pending_contractor" || normalized === "negotiation"
               ? "bg-[#f7ead8] text-[#8a5620]"
               : "bg-sand text-ink/75";
-  return <span className={clsx("inline-flex rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]", palette)}>{normalized.replaceAll("_", " ")}</span>;
+  return <span className={clsx("inline-flex rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]", palette)}>{label}</span>;
 }
 
 function EmptyChart({ label }) {

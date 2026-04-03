@@ -18,11 +18,18 @@ from app.services.agreement import (
     record_negotiation_event as persist_negotiation_event,
     update_agreement_terms as persist_agreement_terms,
 )
+from app.services.contract_runtime import (
+    build_contract_link,
+    ensure_signing_session,
+    refresh_contract_context,
+)
+from app.services.change_orders import create_change_order
 from app.services.agent.learning import get_tool_policy_stats, record_event, record_tool_outcome, update_learning_profile
 from app.services.agent.commercial_intelligence import interpret_negotiation_with_llm, select_offer_with_llm
 from app.services.agent.responder import compose_contextual_message
 from app.services.agent.session import append_session_note
 from app.services.agent.types import ToolObservation
+from app.services.evidence_graph import record_evidence_entry, sync_agreement_evidence_summary
 from app.services.intelligence.automation import _queue_automation_event
 from app.services.vendor import get_business_profile, send_whatsapp_message
 
@@ -32,18 +39,19 @@ logger = logging.getLogger(__name__)
 
 
 TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {
-    "inspect_customer_context": {"description": "Inspect client history and active agreement context.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.78},
-    "inspect_business_context": {"description": "Inspect business logic, sales persona, offers, and communication constraints.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.7},
-    "inspect_memory_context": {"description": "Retrieve semantic memory for the live sales negotiation.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.66},
-    "create_agreement_draft": {"description": "Create or refresh a draft deal from the current service offer.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.95},
-    "send_to_contractor_for_approval": {"description": "Consult the service provider and request approval for the draft offer.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.93},
-    "contractor_approve": {"description": "Record explicit service-provider approval and optionally present the offer to the client.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.97},
-    "update_agreement_terms": {"description": "Revise agreement terms and keep version diffs.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.94},
-    "record_negotiation_event": {"description": "Record a negotiation turn and relay it between client and provider.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.91},
-    "confirm_agreement": {"description": "Move an agreed deal into confirmation pending and send the contract signing link.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.96},
-    "finalize_contract": {"description": "Finalize a confirmed contract into signed state.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.96},
-    "schedule_followup": {"description": "Schedule a reminder using the automation system.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.84},
-    "respond": {"description": "Reply directly when no tool is required.", "roles": {"customer", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.1},
+    "inspect_customer_context": {"description": "Inspect client history and active agreement context.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.78},
+    "inspect_business_context": {"description": "Inspect business logic, sales persona, offers, and communication constraints.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.7},
+    "inspect_memory_context": {"description": "Retrieve semantic memory for the live sales negotiation.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": True, "base_score": 0.66},
+    "create_agreement_draft": {"description": "Create or refresh a draft deal from the current service offer.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.95},
+    "send_to_contractor_for_approval": {"description": "Consult the service provider and request approval for the draft offer.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.93},
+    "contractor_approve": {"description": "Record explicit service-provider approval and optionally present the offer to the client.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.97},
+    "update_agreement_terms": {"description": "Revise agreement terms and keep version diffs.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.94},
+    "record_negotiation_event": {"description": "Record a negotiation turn and relay it between client and provider.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.91},
+    "confirm_agreement": {"description": "Move an agreed deal into confirmation pending and send the contract signing link.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.96},
+    "finalize_contract": {"description": "Finalize a confirmed contract into signed state.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.96},
+    "create_change_order": {"description": "Create a post-sign change order that goes through provider approval and signature.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.9},
+    "schedule_followup": {"description": "Schedule a reminder using the automation system.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.84},
+    "respond": {"description": "Reply directly when no tool is required.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.1},
 }
 
 
@@ -83,6 +91,8 @@ def rank_tools(*, user: Dict[str, Any], state: Dict[str, Any], analysis: Dict[st
             score += 0.34
         if phase == "confirmation_pending" and name == "finalize_contract":
             score += 0.34
+        if phase in {"signed", "post_agreement"} and name == "create_change_order":
+            score += 0.32
         if phase in {"pending_contractor", "negotiation", "agreed", "confirmation_pending"} and name == "schedule_followup":
             score += 0.2
         ranked.append({"name": name, "description": meta["description"], "internal": meta["internal"], "score": round(score, 4)})
@@ -110,6 +120,7 @@ def execute_tool(action: str, args: Dict[str, Any], state: Dict[str, Any], user:
         "record_negotiation_event": _tool_record_negotiation_event,
         "confirm_agreement": _tool_confirm_agreement,
         "finalize_contract": _tool_finalize_contract,
+        "create_change_order": _tool_create_change_order,
         "schedule_followup": _tool_schedule_followup,
     }
     handler = handlers.get(action)
@@ -155,7 +166,7 @@ def _tool_create_agreement_draft(args: Dict[str, Any], state: Dict[str, Any], us
     default_offer = _select_default_offer(business, args, state)
     if default_offer:
         terms = _merge_terms_with_offer(terms, default_offer)
-    provider_phone = str(args.get("contractor_phone") or state.get("last_contractor_phone") or business.get("vendor_phone") or "").strip()
+    provider_phone = str(args.get("contractor_phone") or state.get("last_contractor_phone") or business.get("service_provider_phone") or business.get("vendor_phone") or "").strip()
     result = create_agreement(
         business_id=user.get("business_id", DEFAULT_BUSINESS_ID),
         client_phone=str(args.get("client_phone") or user["phone"]),
@@ -166,14 +177,48 @@ def _tool_create_agreement_draft(args: Dict[str, Any], state: Dict[str, Any], us
     )
     agreement = _apply_agreement_state(result["agreement"]["agreement_id"], "draft_created", user.get("business_id", DEFAULT_BUSINESS_ID))
     version = result["version"]
+    contract_context = refresh_contract_context(
+        agreement["agreement_id"],
+        business_id=user.get("business_id", DEFAULT_BUSINESS_ID),
+        business=business,
+        agreement=agreement,
+        version=version,
+    )
+    record_evidence_entry(
+        business_id=user.get("business_id", DEFAULT_BUSINESS_ID),
+        agreement_id=agreement["agreement_id"],
+        phone=str(agreement.get("client_phone") or ""),
+        entry_type="draft_created",
+        role=str(args.get("created_by") or "agent"),
+        title=f"Agreement draft {agreement['agreement_id']}",
+        content=str(version["terms"].get("scope_of_work") or ""),
+        metadata={"terms": version["terms"], "default_offer": default_offer or {}},
+    )
     return ToolObservation(
         tool="create_agreement_draft",
         ok=True,
         message="draft_offer_ready_internal",
-        data={"agreement_id": agreement["agreement_id"], "state": agreement["state"], "version": version["version_number"], "terms": version["terms"], "default_offer": default_offer or {}, "customer_visible": False},
+        data={
+            "agreement_id": agreement["agreement_id"],
+            "state": agreement["state"],
+            "version": version["version_number"],
+            "terms": version["terms"],
+            "default_offer": default_offer or {},
+            "contract_context": contract_context,
+            "customer_visible": False,
+        },
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": "draft_created", "required_slots": ["scope", "price", "timeline", "contractor_phone"], "filled_slots": {"scope": True, "price": True, "timeline": True, "contractor_phone": bool(agreement["contractor_phone"])}, "next_question": ""},
-            "agreement_context": {"agreement_id": agreement["agreement_id"], "client_phone": agreement["client_phone"], "contractor_phone": agreement["contractor_phone"], "phase": "draft_created", "terms": version["terms"], "updated_at": utc_now().isoformat(), "state": agreement["state"]},
+            "agreement_context": {
+                "agreement_id": agreement["agreement_id"],
+                "client_phone": agreement["client_phone"],
+                "contractor_phone": agreement["contractor_phone"],
+                "phase": "draft_created",
+                "terms": version["terms"],
+                "updated_at": utc_now().isoformat(),
+                "state": agreement["state"],
+                "contract_context": contract_context,
+            },
             "last_agreement_id": agreement["agreement_id"],
             "last_contractor_phone": agreement["contractor_phone"],
             "sales_session": {
@@ -206,6 +251,7 @@ def _tool_create_agreement_draft(args: Dict[str, Any], state: Dict[str, Any], us
                         str((default_offer or {}).get("match_reason") or "Prepared a draft offer from the lead context."),
                     ),
                 },
+                "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "prepare_offer",
             },
         },
@@ -220,22 +266,37 @@ def _tool_send_to_contractor_for_approval(args: Dict[str, Any], state: Dict[str,
     if not agreement:
         return ToolObservation(tool="send_to_contractor_for_approval", ok=False, message="", error="Agreement not found.")
     version = get_current_version(agreement_id) or {}
-    send_result = send_whatsapp_message(
-        agreement["contractor_phone"],
-        _provider_review_summary(business, agreement_id, agreement, version),
-        from_number=business.get("whatsapp_number"),
-        business_id=business_id,
-        notification_type="contractor_approval",
-        metadata={"agreement_id": agreement_id, "idempotency_key": _idempotency_key("contractor_approval", {"agreement_id": agreement_id, "version": version.get("version_number")})},
-    )
+    contract_context = dict(agreement.get("contract_context") or {})
+    if not contract_context:
+        contract_context = refresh_contract_context(
+            agreement_id,
+            business_id=business_id,
+            business=business,
+            agreement=agreement,
+            version=version,
+        )
     queue_entry = create_contractor_queue_entry(agreement_id=agreement_id, contractor_phone=agreement["contractor_phone"], business_id=business_id)
     updated = _apply_agreement_state(agreement_id, "pending_contractor", business_id)
-    record_event("contractor_queue_created", business_id=business_id, phone=user["phone"], payload={"agreement_id": agreement_id, "expires_at": queue_entry.get("expires_at")})
+    review_payload = {
+        "agreement_id": agreement_id,
+        "expires_at": queue_entry.get("expires_at"),
+        "provider_review_summary": _provider_review_summary(business, agreement_id, agreement, version, contract_context=contract_context),
+    }
+    record_event("contractor_queue_created", business_id=business_id, phone=user["phone"], payload=review_payload)
+    get_collection("interaction_events").insert_one(
+        {
+            "business_id": business_id,
+            "phone": str(agreement.get("client_phone") or ""),
+            "kind": "provider_frontend_review_requested",
+            "payload": review_payload,
+            "created_at": utc_now(),
+        }
+    )
     return ToolObservation(
         tool="send_to_contractor_for_approval",
         ok=True,
-        message="I’m checking the best approved offer with the service provider now. I’ll send the confirmed option as soon as they reply.",
-        data={"agreement_id": agreement_id, "state": updated["state"], "queue_status": queue_entry.get("status"), "message_result": send_result, "customer_visible": True},
+        message="I’m sending this for provider review in the workspace now. I’ll send the confirmed option as soon as it’s approved there.",
+        data={"agreement_id": agreement_id, "state": updated["state"], "queue_status": queue_entry.get("status"), "review_requested": True, "customer_visible": True},
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": "pending_contractor", "required_slots": [], "filled_slots": {}, "next_question": "Waiting for contractor response."},
             "agreement_context": {"phase": "pending_contractor", "state": updated["state"]},
@@ -265,7 +326,14 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
     mark_contractor_queue_responded(agreement_id, str(agreement.get("contractor_phone") or ""))
     updated = _apply_agreement_state(agreement_id, "contractor_approved", business_id, metadata={"updated_at": utc_now()})
     version = get_current_version(agreement_id) or {}
-    customer_message = _client_offer_message(business, agreement_id, version)
+    contract_context = refresh_contract_context(
+        agreement_id,
+        business_id=business_id,
+        business=business,
+        agreement=updated,
+        version=version,
+    )
+    customer_message = _client_offer_message(business, agreement_id, version, contract_context=contract_context)
     send_whatsapp_message(
         str(agreement.get("client_phone") or ""),
         customer_message,
@@ -279,10 +347,10 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
         tool="contractor_approve",
         ok=True,
         message="Approved. I've presented the current offer to the client and will handle questions or negotiation from here.",
-        data={"agreement_id": agreement_id, "state": updated["state"], "client_message": customer_message, "customer_visible": True},
+        data={"agreement_id": agreement_id, "state": updated["state"], "client_message": customer_message, "contract_context": contract_context, "customer_visible": True},
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": "contractor_approved", "required_slots": [], "filled_slots": {}, "next_question": ""},
-            "agreement_context": {"phase": "contractor_approved", "state": updated["state"]},
+            "agreement_context": {"phase": "contractor_approved", "state": updated["state"], "contract_context": contract_context},
             "sales_session": {
                 "provider_consultation": {
                     "status": "responded",
@@ -295,6 +363,7 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
                     "presented_at": utc_now().isoformat(),
                     "updated_at": utc_now().isoformat(),
                 },
+                "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "negotiate",
             },
         },
@@ -309,21 +378,53 @@ def _tool_update_agreement_terms(args: Dict[str, Any], state: Dict[str, Any], us
         return ToolObservation(tool="update_agreement_terms", ok=False, message="", error="Agreement not found.")
     updated = persist_agreement_terms(agreement_id=agreement_id, terms=dict(args.get("terms") or {}), created_by=str(args.get("created_by") or "agent"), business_id=business_id, metadata={"idempotency_key": _idempotency_key("update_terms", args)})
     active_state = "negotiation"
-    _apply_agreement_state(agreement_id, active_state, business_id)
+    agreement_after_state = _apply_agreement_state(agreement_id, active_state, business_id)
+    contract_context = refresh_contract_context(
+        agreement_id,
+        business_id=business_id,
+        agreement=agreement_after_state,
+        version=updated["version"],
+    )
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=agreement_id,
+        phone=str(agreement_after_state.get("client_phone") or ""),
+        entry_type="agreement_version",
+        role=str(args.get("created_by") or "agent"),
+        title=f"Agreement version {updated['version']['version_number']}",
+        content=str(updated["version"]["metadata"]["diff"] or ""),
+        metadata={"diff": updated["version"]["metadata"]["diff"], "terms": updated["version"]["terms"]},
+    )
     return ToolObservation(
         tool="update_agreement_terms",
         ok=True,
         message=f"Agreement updated to version {updated['version']['version_number']}.",
-        data={"agreement_id": agreement_id, "version": updated["version"]["version_number"], "terms": updated["version"]["terms"], "state": active_state, "diff": updated["version"]["metadata"]["diff"], "customer_visible": True},
+        data={
+            "agreement_id": agreement_id,
+            "version": updated["version"]["version_number"],
+            "terms": updated["version"]["terms"],
+            "state": active_state,
+            "diff": updated["version"]["metadata"]["diff"],
+            "contract_context": contract_context,
+            "customer_visible": True,
+        },
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": active_state, "required_slots": [], "filled_slots": {}, "next_question": ""},
-            "agreement_context": {"agreement_id": agreement_id, "phase": active_state, "terms": updated["version"]["terms"], "updated_at": utc_now().isoformat(), "state": active_state},
+            "agreement_context": {
+                "agreement_id": agreement_id,
+                "phase": active_state,
+                "terms": updated["version"]["terms"],
+                "updated_at": utc_now().isoformat(),
+                "state": active_state,
+                "contract_context": contract_context,
+            },
             "sales_session": {
                 "active_offer": {
                     "terms": updated["version"]["terms"],
-                    "provider_approved": str(args.get("created_by") or "agent") == "vendor",
+                    "provider_approved": str(args.get("created_by") or "agent") in {"service_provider", "vendor"},
                     "updated_at": utc_now().isoformat(),
                 },
+                "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "negotiate",
             },
         },
@@ -358,6 +459,17 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
         structured_changes=normalized_changes,
         sender=sender,
     )
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=agreement_id,
+        phone=str(agreement.get("client_phone") or ""),
+        entry_type="negotiation_event",
+        role=sender,
+        title=f"Negotiation event {event['event_id']}",
+        content=str(args.get("message") or ""),
+        metadata={"structured_changes": normalized_changes},
+        claims=[_format_change_summary(normalized_changes) or str(args.get("message") or "")],
+    )
     active_state = "negotiation"
     _apply_agreement_state(agreement_id, active_state, business_id)
     contractor_phone = str(agreement.get("contractor_phone") or "")
@@ -367,6 +479,7 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
     offer_terms = current_terms
     offer_version = int(current_version.get("version_number") or 0)
     provider_decision = ""
+    contract_context: Dict[str, Any] = dict((agreement.get("contract_context") or {}))
     if contractor_phone and sender in {"client", "agent"}:
         relay_message = _provider_negotiation_message(agreement_id, event)
         send_whatsapp_message(
@@ -378,7 +491,7 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
             metadata={"agreement_id": agreement_id, "idempotency_key": _idempotency_key("negotiation_forward", {"agreement_id": agreement_id, "event_id": event["event_id"]})},
         )
         observation_message = "I’ve shared that with the service provider and I’ll come back with their approved response."
-    elif client_phone and sender == "vendor":
+    elif client_phone and sender in {"service_provider", "vendor"}:
         provider_decision = _classify_provider_decision(
             str(args.get("message") or ""),
             normalized_changes,
@@ -392,18 +505,27 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
             updated = persist_agreement_terms(
                 agreement_id=agreement_id,
                 terms=revised_terms,
-                created_by="vendor",
+                created_by="service_provider",
                 business_id=business_id,
                 metadata={"idempotency_key": _idempotency_key("provider_counter_terms", {"agreement_id": agreement_id, "event_id": event["event_id"]})},
             )
             offer_terms = dict(updated["version"]["terms"] or {})
             offer_version = int(updated["version"]["version_number"] or offer_version)
+        live_version = get_current_version(agreement_id) or current_version
+        contract_context = refresh_contract_context(
+            agreement_id,
+            business_id=business_id,
+            business=business,
+            agreement=get_agreement(agreement_id, business_id=business_id) or agreement,
+            version=live_version,
+        )
         relay_message = _client_counter_offer_message(
             business,
             agreement_id,
             event,
             terms=offer_terms,
             decision=provider_decision,
+            contract_context=contract_context,
         )
         send_whatsapp_message(
             client_phone,
@@ -414,6 +536,15 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
             metadata={"agreement_id": agreement_id, "idempotency_key": _idempotency_key("client_counter_offer", {"agreement_id": agreement_id, "event_id": event["event_id"]})},
         )
         observation_message = "I’ve sent the provider’s position to the client in a clear sales-ready format."
+    if not contract_context:
+        live_version = get_current_version(agreement_id) or current_version
+        contract_context = refresh_contract_context(
+            agreement_id,
+            business_id=business_id,
+            business=business,
+            agreement=get_agreement(agreement_id, business_id=business_id) or agreement,
+            version=live_version,
+        )
     sales_patch = {
         "current_focus": "consult_provider" if sender in {"client", "agent"} else "negotiate",
         "negotiation": {
@@ -426,33 +557,49 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
             }],
             "awaiting_party": "provider" if sender in {"client", "agent"} else "client",
             "latest_client_position": str(args.get("message") or "") if sender in {"client", "agent"} else str((state.get("sales_session") or {}).get("negotiation", {}).get("latest_client_position") or ""),
-            "latest_provider_position": str(args.get("message") or "") if sender == "vendor" else str((state.get("sales_session") or {}).get("negotiation", {}).get("latest_provider_position") or ""),
+            "latest_provider_position": str(args.get("message") or "") if sender in {"service_provider", "vendor"} else str((state.get("sales_session") or {}).get("negotiation", {}).get("latest_provider_position") or ""),
             "last_counter_offer": normalized_changes,
         },
         "provider_consultation": {
             "status": "awaiting" if sender in {"client", "agent"} else "responded",
             "reason": "negotiation",
             "awaiting_since": utc_now().isoformat() if sender in {"client", "agent"} else None,
-            "last_response": str(args.get("message") or "") if sender == "vendor" else str((state.get("sales_session") or {}).get("provider_consultation", {}).get("last_response") or ""),
+            "last_response": str(args.get("message") or "") if sender in {"service_provider", "vendor"} else str((state.get("sales_session") or {}).get("provider_consultation", {}).get("last_response") or ""),
         },
         "active_offer": {
             "terms": offer_terms,
             "client_status": "rejected" if provider_decision == "reject" else "negotiating",
-            "provider_approved": sender == "vendor" and provider_decision != "reject",
-            "presented_to_client": sender == "vendor",
+            "provider_approved": sender in {"service_provider", "vendor"} and provider_decision != "reject",
+            "presented_to_client": sender in {"service_provider", "vendor"},
             "version_number": offer_version,
             "updated_at": utc_now().isoformat(),
         },
         "lead": {
             "objections": append_session_note(list((state.get("sales_session") or {}).get("lead", {}).get("objections") or []), str(args.get("message") or "")),
         },
+        "contract_review": _contract_review_snapshot(contract_context),
     }
     return ToolObservation(
         tool="record_negotiation_event",
         ok=True,
         message=observation_message,
-        data={"agreement_id": agreement_id, "event_id": event["event_id"], "structured_changes": event["structured_changes"], "sender": event["sender"], "state": active_state, "relay_message": relay_message, "provider_decision": provider_decision, "terms": offer_terms, "customer_visible": True},
-        state_patch={"workflow": {"name": "agreement_lifecycle", "stage": active_state, "required_slots": [], "filled_slots": {}, "next_question": ""}, "agreement_context": {"phase": active_state, "updated_at": utc_now().isoformat(), "state": active_state}, "sales_session": sales_patch},
+        data={
+            "agreement_id": agreement_id,
+            "event_id": event["event_id"],
+            "structured_changes": event["structured_changes"],
+            "sender": event["sender"],
+            "state": active_state,
+            "relay_message": relay_message,
+            "provider_decision": provider_decision,
+            "terms": offer_terms,
+            "contract_context": contract_context,
+            "customer_visible": True,
+        },
+        state_patch={
+            "workflow": {"name": "agreement_lifecycle", "stage": active_state, "required_slots": [], "filled_slots": {}, "next_question": ""},
+            "agreement_context": {"phase": active_state, "updated_at": utc_now().isoformat(), "state": active_state, "contract_context": contract_context},
+            "sales_session": sales_patch,
+        },
     )
 
 
@@ -466,27 +613,105 @@ def _tool_confirm_agreement(args: Dict[str, Any], state: Dict[str, Any], user: D
     allowed_states = {"contractor_approved", "negotiation", "agreed", "confirmation_pending"}
     if str(agreement.get("state") or "") not in allowed_states:
         return ToolObservation(tool="confirm_agreement", ok=False, message="", error="Agreement is not allowed to move into confirmation yet.")
-    updated = _apply_agreement_state(agreement_id, "confirmation_pending", business_id, metadata={"last_confirmation": {"mode": "proof", "message_id": str(args.get("message_id") or ""), "timestamp": str(args.get("timestamp") or utc_now().isoformat()), "text": str(args.get("confirmation_text") or "YES")}})
-    contract_link = _contract_link(business, agreement_id, agreement)
+    version = get_current_version(agreement_id) or {}
+    contract_context = refresh_contract_context(
+        agreement_id,
+        business_id=business_id,
+        business=business,
+        agreement=agreement,
+        version=version,
+    )
+    readiness = dict(contract_context.get("readiness") or {})
+    if not readiness.get("ready"):
+        current_state = str(agreement.get("state") or "negotiation")
+        get_collection("interaction_events").insert_one(
+            {
+                "business_id": business_id,
+                "phone": str(agreement.get("client_phone") or user["phone"]),
+                "kind": "contract_clarification_requested",
+                "payload": {
+                    "agreement_id": agreement_id,
+                    "pending_items": list(readiness.get("pending_items") or []),
+                    "ambiguity_flags": list((contract_context.get("ambiguity_prevention") or {}).get("flags") or []),
+                    "assumption_flags": list((contract_context.get("assumption_detection") or {}).get("flags") or []),
+                },
+                "created_at": utc_now(),
+            }
+        )
+        return ToolObservation(
+            tool="confirm_agreement",
+            ok=True,
+            message=_contract_readiness_message(contract_context),
+            data={
+                "agreement_id": agreement_id,
+                "state": current_state,
+                "ready_for_signing": False,
+                "contract_context": contract_context,
+                "customer_visible": True,
+            },
+            state_patch={
+                "workflow": {"name": "agreement_lifecycle", "stage": current_state, "required_slots": [], "filled_slots": {}, "next_question": ""},
+                "agreement_context": {"phase": current_state, "updated_at": utc_now().isoformat(), "state": current_state, "contract_context": contract_context},
+                "sales_session": {
+                    "contract_review": _contract_review_snapshot(contract_context),
+                    "current_focus": "negotiate",
+                    "status": "active",
+                },
+            },
+        )
+    signing = ensure_signing_session(agreement_id, business_id=business_id)
+    contract_link = str(signing.get("contract_link") or "")
+    updated = _apply_agreement_state(
+        agreement_id,
+        "confirmation_pending",
+        business_id,
+        metadata={
+            "last_confirmation": {
+                "mode": "proof",
+                "message_id": str(args.get("message_id") or ""),
+                "timestamp": str(args.get("timestamp") or utc_now().isoformat()),
+                "text": str(args.get("confirmation_text") or "YES"),
+                "readiness_score": readiness.get("score"),
+            }
+        },
+    )
     send_whatsapp_message(
         str(agreement.get("client_phone") or user["phone"]),
-        _signing_message(business, agreement_id, contract_link),
+        _signing_message(business, agreement_id, contract_link, contract_context=contract_context),
         from_number=business.get("whatsapp_number"),
         business_id=business_id,
         notification_type="contract_signing",
         metadata={"agreement_id": agreement_id, "idempotency_key": _idempotency_key("contract_signing", {"agreement_id": agreement_id, "state": updated.get("state")})},
     )
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=agreement_id,
+        phone=str(agreement.get("client_phone") or user["phone"]),
+        entry_type="contract_review_opened",
+        role="agent",
+        title="Contract review and signing opened",
+        content=f"Contract link opened for agreement {agreement_id}.",
+        metadata={"contract_link": contract_link},
+    )
     return ToolObservation(
         tool="confirm_agreement",
         ok=True,
-        message="The client accepted. I’ve sent the contract link and signature step so we can close it cleanly.",
-        data={"agreement_id": agreement_id, "state": updated["state"], "confirmation": updated.get("last_confirmation", {}), "contract_link": contract_link, "customer_visible": True},
+        message="The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+        data={
+            "agreement_id": agreement_id,
+            "state": updated["state"],
+            "confirmation": updated.get("last_confirmation", {}),
+            "contract_link": contract_link,
+            "contract_context": contract_context,
+            "customer_visible": True,
+        },
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": "confirmation_pending", "required_slots": [], "filled_slots": {}, "next_question": ""},
-            "agreement_context": {"phase": "confirmation_pending", "updated_at": utc_now().isoformat(), "state": updated["state"]},
+            "agreement_context": {"phase": "confirmation_pending", "updated_at": utc_now().isoformat(), "state": updated["state"], "contract_context": contract_context},
             "sales_session": {
                 "active_offer": {"client_status": "accepted", "updated_at": utc_now().isoformat()},
                 "signing": {"contract_terms_url": contract_link, "contract_sent_at": utc_now().isoformat()},
+                "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "signing",
                 "status": "active",
             },
@@ -501,8 +726,27 @@ def _tool_finalize_contract(args: Dict[str, Any], state: Dict[str, Any], user: D
     agreement = get_agreement(agreement_id, business_id=business_id)
     if not agreement:
         return ToolObservation(tool="finalize_contract", ok=False, message="", error="Agreement not found.")
-    link = _contract_link(business, agreement_id, agreement)
-    updated = _apply_agreement_state(agreement_id, "signed", business_id, metadata={"contract_link": link, "last_confirmation": {"mode": "contract", "message_id": str(args.get("message_id") or ""), "timestamp": str(args.get("timestamp") or utc_now().isoformat()), "otp_verified": bool(args.get("otp_verified", True))}})
+    signing = dict(agreement.get("signing") or {})
+    signed_at = signing.get("signed_at")
+    if str(agreement.get("state") or "") != "signed" and not signed_at and not bool(args.get("otp_verified", False)):
+        return ToolObservation(tool="finalize_contract", ok=False, message="", error="The contract still needs a verified digital signature.")
+    link = str(signing.get("contract_link") or _contract_link(business, agreement_id, agreement))
+    finalized_at = signed_at or utc_now()
+    updated = _apply_agreement_state(
+        agreement_id,
+        "signed",
+        business_id,
+        metadata={
+            "contract_link": link,
+            "last_confirmation": {
+                "mode": "contract",
+                "message_id": str(args.get("message_id") or ""),
+                "timestamp": str(args.get("timestamp") or utc_now().isoformat()),
+                "otp_verified": bool(args.get("otp_verified", False)),
+                "signed_at": finalized_at.isoformat() if hasattr(finalized_at, "isoformat") else str(finalized_at),
+            },
+        },
+    )
     send_whatsapp_message(
         str(agreement.get("client_phone") or user["phone"]),
         f"Perfect. Your agreement is confirmed and signed. Contract reference: {agreement_id}.",
@@ -511,19 +755,91 @@ def _tool_finalize_contract(args: Dict[str, Any], state: Dict[str, Any], user: D
         notification_type="contract_signed",
         metadata={"agreement_id": agreement_id, "idempotency_key": _idempotency_key("contract_signed", {"agreement_id": agreement_id})},
     )
+    record_evidence_entry(
+        business_id=business_id,
+        agreement_id=agreement_id,
+        phone=str(agreement.get("client_phone") or user["phone"]),
+        entry_type="contract_signed",
+        role="client",
+        title=f"Signed agreement {agreement_id}",
+        content=f"Agreement {agreement_id} was finalized and signed.",
+        metadata={"signed_at": finalized_at.isoformat() if hasattr(finalized_at, "isoformat") else str(finalized_at), "contract_link": link},
+    )
+    sync_agreement_evidence_summary(agreement_id, business_id=business_id)
     return ToolObservation(
         tool="finalize_contract",
         ok=True,
         message="Contract finalized and signed.",
-        data={"agreement_id": agreement_id, "state": updated["state"], "contract_link": link, "customer_visible": True},
+        data={"agreement_id": agreement_id, "state": updated["state"], "contract_link": link, "signed_at": finalized_at.isoformat() if hasattr(finalized_at, "isoformat") else str(finalized_at), "customer_visible": True},
         state_patch={
             "workflow": {"name": "agreement_lifecycle", "stage": "signed", "required_slots": [], "filled_slots": {}, "next_question": ""},
             "agreement_context": {"phase": "signed", "updated_at": utc_now().isoformat(), "state": updated["state"]},
             "sales_session": {
-                "signing": {"contract_terms_url": link, "signed_at": utc_now().isoformat()},
+                "signing": {"contract_terms_url": link, "signed_at": finalized_at.isoformat() if hasattr(finalized_at, "isoformat") else str(finalized_at)},
                 "active_offer": {"client_status": "signed", "updated_at": utc_now().isoformat()},
                 "status": "won",
                 "current_focus": "signed",
+            },
+        },
+    )
+
+
+def _tool_create_change_order(args: Dict[str, Any], state: Dict[str, Any], user: Dict[str, Any], style: str) -> ToolObservation:
+    business_id = user.get("business_id", DEFAULT_BUSINESS_ID)
+    business = get_business_profile(business_id)
+    agreement_id = str(args.get("agreement_id") or state.get("last_agreement_id") or "").strip()
+    agreement = get_agreement(agreement_id, business_id=business_id)
+    if not agreement:
+        return ToolObservation(tool="create_change_order", ok=False, message="", error="Agreement not found.")
+    proposed_changes = _normalize_structured_changes(
+        dict(args.get("structured_changes") or {}),
+        message=str(args.get("message") or args.get("raw_message") or ""),
+        current_terms=dict((get_current_version(agreement_id) or {}).get("terms") or {}),
+        business=business,
+        sales_session=dict(state.get("sales_session") or {}),
+        memory=dict(args.get("memory") or {}),
+        sender=str(args.get("sender") or "client"),
+    )
+    change_order = create_change_order(
+        agreement_id=agreement_id,
+        business_id=business_id,
+        requested_by=str(args.get("sender") or "client"),
+        requester_phone=str(user.get("phone") or agreement.get("client_phone") or ""),
+        message=str(args.get("message") or args.get("raw_message") or ""),
+        proposed_changes=proposed_changes,
+        evidence_refs=list(args.get("evidence_refs") or []),
+    )
+    provider_summary = (
+        f"Signed agreement change request {change_order['change_order_id']} for {agreement_id}\n"
+        f"Client: {agreement.get('client_phone', '')}\n"
+        f"Requested update: {_format_change_summary(proposed_changes) or change_order['message']}\n"
+        "Review this in the workspace and approve or reject it before it becomes binding."
+    )
+    get_collection("interaction_events").insert_one(
+        {
+            "business_id": business_id,
+            "phone": str(agreement.get("client_phone") or ""),
+            "kind": "change_order_provider_review_requested",
+            "payload": {"agreement_id": agreement_id, "change_order_id": change_order["change_order_id"], "provider_review_summary": provider_summary},
+            "created_at": utc_now(),
+        }
+    )
+    return ToolObservation(
+        tool="create_change_order",
+        ok=True,
+        message="I captured that as a formal change request. I’m sending it for provider approval before anything changes in the signed agreement.",
+        data={"agreement_id": agreement_id, "change_order_id": change_order["change_order_id"], "state": agreement.get("state"), "customer_visible": True},
+        state_patch={
+            "workflow": {"name": "agreement_lifecycle", "stage": "signed", "required_slots": [], "filled_slots": {}, "next_question": ""},
+            "agreement_context": {"phase": "signed", "updated_at": utc_now().isoformat(), "state": str(agreement.get("state") or "signed")},
+            "sales_session": {
+                "current_focus": "consult_provider",
+                "provider_consultation": {
+                    "status": "awaiting",
+                    "reason": "change_order",
+                    "awaiting_since": utc_now().isoformat(),
+                    "last_request": provider_summary,
+                },
             },
         },
     )
@@ -535,7 +851,16 @@ def _tool_schedule_followup(args: Dict[str, Any], state: Dict[str, Any], user: D
     agreement = get_agreement(agreement_id, business_id=business_id)
     if not agreement:
         return ToolObservation(tool="schedule_followup", ok=False, message="", error="Agreement not found.")
-    payload = {"agreement_id": agreement_id, "state": agreement.get("state"), "reason": str(args.get("reason") or "client_delayed"), "contractor_phone": agreement.get("contractor_phone")}
+    contract_context = dict(agreement.get("contract_context") or {})
+    payload = {
+        "agreement_id": agreement_id,
+        "state": agreement.get("state"),
+        "reason": str(args.get("reason") or "client_delayed"),
+        "contractor_phone": agreement.get("contractor_phone"),
+        "contract_summary": str(contract_context.get("summary") or ""),
+        "pending_items": list(((contract_context.get("readiness") or {}).get("pending_items") or [])),
+        "followup_policy": dict(contract_context.get("engagement_policy") or {}),
+    }
     _queue_automation_event(business_id, str(agreement.get("client_phone") or user["phone"]), "client_delayed", payload, score=0.8)
     return ToolObservation(
         tool="schedule_followup",
@@ -563,8 +888,19 @@ def vendor_status_candidates(message: str, business_id: str, learning_profile: O
     return []
 
 
-def _provider_review_summary(business: Dict[str, Any], agreement_id: str, agreement: Dict[str, Any], version: Dict[str, Any]) -> str:
+def _provider_review_summary(
+    business: Dict[str, Any],
+    agreement_id: str,
+    agreement: Dict[str, Any],
+    version: Dict[str, Any],
+    *,
+    contract_context: Optional[Dict[str, Any]] = None,
+) -> str:
     terms = dict(version.get("terms") or {})
+    contract_context = dict(contract_context or {})
+    readiness = dict(contract_context.get("readiness") or {})
+    ambiguity = dict(contract_context.get("ambiguity_prevention") or {})
+    assumptions = dict(contract_context.get("assumption_detection") or {})
     fallback = (
         f"Client deal review {agreement_id}\n"
         f"Business: {business.get('name', 'Service business')}\n"
@@ -573,20 +909,33 @@ def _provider_review_summary(business: Dict[str, Any], agreement_id: str, agreem
         f"Price: Rs {float(terms.get('price', 0.0)):.2f}\n"
         f"Timeline: {terms.get('timeline', '')}\n"
         f"Conditions: {', '.join(terms.get('conditions') or []) or 'None listed'}\n"
+        f"Open contract issues: {', '.join(list(readiness.get('pending_items') or [])[:2]) or 'None flagged'}\n"
+        f"Ambiguity flags: {', '.join(list(ambiguity.get('flags') or [])[:2]) or 'None flagged'}\n"
+        f"Assumption flags: {', '.join(list(assumptions.get('flags') or [])[:2]) or 'None flagged'}\n"
         "Reply APPROVED, REJECTED, or send revisions/counter terms for the client."
     )
     return compose_contextual_message(
         audience="provider",
         purpose="provider_review",
         business=business,
-        payload={"agreement_id": agreement_id, "client_phone": agreement.get("client_phone", ""), "terms": terms},
+        payload={
+            "agreement_id": agreement_id,
+            "client_phone": agreement.get("client_phone", ""),
+            "terms": terms,
+            "contract_context": contract_context,
+        },
         fallback=fallback,
     )
 
 
-def _client_offer_message(business: Dict[str, Any], agreement_id: str, version: Dict[str, Any]) -> str:
+def _client_offer_message(business: Dict[str, Any], agreement_id: str, version: Dict[str, Any], *, contract_context: Optional[Dict[str, Any]] = None) -> str:
     terms = dict(version.get("terms") or {})
     conditions = terms.get("conditions") or []
+    contract_context = dict(contract_context or {})
+    brief = dict(contract_context.get("client_brief") or {})
+    ambiguity = dict(contract_context.get("ambiguity_prevention") or {})
+    assumptions = dict(contract_context.get("assumption_detection") or {})
+    key_points = list(brief.get("key_points") or [])[:3]
     lines = [
         f"Here’s the approved offer from {business.get('name', 'our team')}:",
         f"Scope: {terms.get('scope_of_work', '')}",
@@ -595,13 +944,25 @@ def _client_offer_message(business: Dict[str, Any], agreement_id: str, version: 
     ]
     if conditions:
         lines.append(f"Conditions: {', '.join(str(item) for item in conditions)}")
-    lines.append("If you want to go ahead, reply YES and I’ll send the contract link. If you want changes, tell me exactly what you want adjusted.")
+    if key_points:
+        lines.append("Please review these points before signing:")
+        lines.extend(f"- {item}" for item in key_points)
+    clarity_flags = [str(item).strip() for item in list(ambiguity.get("flags") or [])[:1] if str(item).strip()]
+    clarity_flags.extend(str(item).strip() for item in list(assumptions.get("flags") or [])[:1] if str(item).strip())
+    if clarity_flags:
+        lines.append("To avoid assumptions later, please check these now:")
+        lines.extend(f"- {item}" for item in clarity_flags[:2])
+    review_questions = [str(item).strip() for item in list(ambiguity.get("questions") or [])[:1] if str(item).strip()]
+    review_questions.extend(str(item).strip() for item in list(assumptions.get("questions") or [])[:1] if str(item).strip())
+    if review_questions:
+        lines.append(f"Question to confirm now: {review_questions[0]}")
+    lines.append("If this matches what you expect, reply YES and I’ll open the contract window for review and digital signature. If anything is unclear, ask now or tell me what should change.")
     fallback = "\n".join(lines)
     return compose_contextual_message(
         audience="client",
         purpose="present_offer",
         business=business,
-        payload={"agreement_id": agreement_id, "terms": terms},
+        payload={"agreement_id": agreement_id, "terms": terms, "contract_context": contract_context},
         fallback=fallback,
     )
 
@@ -623,7 +984,19 @@ def _provider_negotiation_message(agreement_id: str, event: Dict[str, Any]) -> s
     )
 
 
-def _client_counter_offer_message(business: Dict[str, Any], agreement_id: str, event: Dict[str, Any], *, terms: Dict[str, Any], decision: str) -> str:
+def _client_counter_offer_message(
+    business: Dict[str, Any],
+    agreement_id: str,
+    event: Dict[str, Any],
+    *,
+    terms: Dict[str, Any],
+    decision: str,
+    contract_context: Optional[Dict[str, Any]] = None,
+) -> str:
+    contract_context = dict(contract_context or {})
+    brief = dict(contract_context.get("client_brief") or {})
+    ambiguity = dict(contract_context.get("ambiguity_prevention") or {})
+    assumptions = dict(contract_context.get("assumption_detection") or {})
     fallback: str
     if decision == "reject":
         fallback = (
@@ -645,39 +1018,114 @@ def _client_counter_offer_message(business: Dict[str, Any], agreement_id: str, e
             lines.append(f"Conditions: {', '.join(str(item) for item in conditions)}")
         if event.get("message"):
             lines.append(f"Note: {event.get('message', '')}")
-        lines.append("If this works for you, reply YES and I’ll send the contract link. If not, tell me what you want adjusted and I’ll take it back for review.")
+        for item in list(brief.get("key_points") or [])[:2]:
+            lines.append(f"Review point: {item}")
+        review_flags = [str(item).strip() for item in list(ambiguity.get("flags") or [])[:1] if str(item).strip()]
+        review_flags.extend(str(item).strip() for item in list(assumptions.get("flags") or [])[:1] if str(item).strip())
+        if review_flags:
+            lines.append("Before you say yes, please clear these points:")
+            lines.extend(f"- {item}" for item in review_flags[:2])
+        review_questions = [str(item).strip() for item in list(ambiguity.get("questions") or [])[:1] if str(item).strip()]
+        review_questions.extend(str(item).strip() for item in list(assumptions.get("questions") or [])[:1] if str(item).strip())
+        if review_questions:
+            lines.append(f"Question to settle now: {review_questions[0]}")
+        lines.append("If this works for you, reply YES and I’ll open the contract window for review and digital signature. If not, tell me what you want adjusted and I’ll take it back for review.")
         fallback = "\n".join(lines)
     return compose_contextual_message(
         audience="client",
         purpose="client_counter_offer",
         business=business,
-        payload={"agreement_id": agreement_id, "decision": decision, "terms": terms, "event": event},
+        payload={"agreement_id": agreement_id, "decision": decision, "terms": terms, "event": event, "contract_context": contract_context},
         fallback=fallback,
     )
 
 
 def _contract_link(business: Dict[str, Any], agreement_id: str, agreement: Dict[str, Any]) -> str:
-    custom = str(business.get("contract_terms_url") or "").strip()
-    if custom:
-        separator = "&" if "?" in custom else "?"
-        return f"{custom}{separator}agreement_id={agreement_id}"
-    token = hashlib.sha256(f"{agreement_id}:{agreement.get('current_version', 0)}".encode("utf-8")).hexdigest()[:16]
-    return f"https://contracts.local/agreements/{agreement_id}?token={token}"
+    signing = dict(agreement.get("signing") or {})
+    token = str(signing.get("token") or "").strip()
+    if token:
+        return build_contract_link(agreement_id=agreement_id, token=token)
+    fallback_token = hashlib.sha256(f"{agreement_id}:{agreement.get('current_version', 0)}".encode("utf-8")).hexdigest()[:16]
+    return build_contract_link(agreement_id=agreement_id, token=fallback_token)
 
 
-def _signing_message(business: Dict[str, Any], agreement_id: str, contract_link: str) -> str:
+def _signing_message(
+    business: Dict[str, Any],
+    agreement_id: str,
+    contract_link: str,
+    *,
+    contract_context: Optional[Dict[str, Any]] = None,
+) -> str:
+    contract_context = dict(contract_context or {})
+    headline = str(((contract_context.get("client_brief") or {}).get("headline") or "")).strip()
+    obligations = dict((contract_context.get("assumption_detection") or {}).get("obligations") or {})
     fallback = (
         f"Great, we’re aligned on the offer.\n"
-        f"Please review the contract terms and sign here: {contract_link}\n"
-        f"Once you’ve signed, reply SIGNED for reference {agreement_id} and I’ll confirm everything."
+        f"{headline or 'Please review the final contract carefully before signing.'}\n"
+        f"Open the contract window here: {contract_link}\n"
+        f"Review the listed terms, amendments, responsibilities, and exclusions, then add your digital signature there for reference {agreement_id}."
     )
+    if obligations:
+        fallback += (
+            f"\nPay special attention to the service provider duties, client duties, and shared dependencies shown in the contract window."
+        )
     return compose_contextual_message(
         audience="client",
         purpose="signing",
         business=business,
-        payload={"agreement_id": agreement_id, "contract_link": contract_link},
+        payload={"agreement_id": agreement_id, "contract_link": contract_link, "contract_context": contract_context},
         fallback=fallback,
     )
+
+
+def _contract_review_snapshot(contract_context: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    context = dict(contract_context or {})
+    readiness = dict(context.get("readiness") or {})
+    brief = dict(context.get("client_brief") or {})
+    ambiguity = dict(context.get("ambiguity_prevention") or {})
+    assumptions = dict(context.get("assumption_detection") or {})
+    return {
+        "ready_for_signing": bool(readiness.get("ready")),
+        "score": float(readiness.get("score") or 0.0),
+        "pending_items": list(readiness.get("pending_items") or []),
+        "next_questions": list(readiness.get("next_questions") or []),
+        "risk_flags": list(readiness.get("risk_flags") or []),
+        "ambiguity_flags": list(ambiguity.get("flags") or []),
+        "ambiguity_questions": list(ambiguity.get("questions") or []),
+        "assumption_flags": list(assumptions.get("flags") or []),
+        "assumption_questions": list(assumptions.get("questions") or []),
+        "consent_checklist": list(context.get("consent_checklist") or []),
+        "policy_signals": list(context.get("policy_signals") or []),
+        "headline": str(brief.get("headline") or context.get("headline") or "").strip(),
+        "summary": str(context.get("summary") or "").strip(),
+    }
+
+
+def _contract_readiness_message(contract_context: Dict[str, Any]) -> str:
+    snapshot = _contract_review_snapshot(contract_context)
+    pending_items = [str(item).strip() for item in list(snapshot.get("pending_items") or []) if str(item).strip()]
+    next_questions = [str(item).strip() for item in list(snapshot.get("next_questions") or []) if str(item).strip()]
+    ambiguity_flags = [str(item).strip() for item in list(snapshot.get("ambiguity_flags") or []) if str(item).strip()]
+    assumption_flags = [str(item).strip() for item in list(snapshot.get("assumption_flags") or []) if str(item).strip()]
+    lines = [
+        "Before I open the signing window, I want to make sure the contract is fully clear so there’s no room for dispute later.",
+    ]
+    if snapshot.get("headline"):
+        lines.append(str(snapshot.get("headline")))
+    if pending_items:
+        lines.append("Please confirm these points first:")
+        lines.extend(f"- {item}" for item in pending_items[:3])
+    if ambiguity_flags:
+        lines.append("Ambiguity I still need to remove:")
+        lines.extend(f"- {item}" for item in ambiguity_flags[:2])
+    if assumption_flags:
+        lines.append("Assumptions I still need to turn into explicit terms:")
+        lines.extend(f"- {item}" for item in assumption_flags[:2])
+    if next_questions:
+        lines.append(f"First question: {next_questions[0]}")
+    else:
+        lines.append("Tell me what part of the scope, price, timeline, responsibility, or condition you want clarified first.")
+    return "\n".join(lines).replace("â€™", "'")
 
 
 def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
@@ -816,7 +1264,7 @@ def _classify_provider_decision(
     if explicit in {"approve", "counter", "reject", "clarify"}:
         return explicit
     llm_interpretation = interpret_negotiation_with_llm(
-        sender="vendor",
+        sender="service_provider",
         message=message,
         current_terms=current_terms,
         business=business,

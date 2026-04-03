@@ -9,10 +9,12 @@ from slowapi.util import get_remote_address
 
 from app.db.mongo import get_collection, utc_now
 from app.services.agent.controller import process_incoming_message
+from app.services.multimodal import ingest_multimodal_message
+from app.services.state import append_history
 from app.services.llm import safe_user_facing_text
 from app.services.messaging.provider import get_messaging_provider
 from app.services.messaging.service import persist_delivery_status, track_last_user_interaction
-from app.services.vendor import get_business_by_vendor_phone, get_business_by_whatsapp_number, normalize_phone, send_whatsapp_message_async
+from app.services.vendor import get_business_by_service_provider_phone, get_business_by_whatsapp_number, normalize_phone, send_whatsapp_message_async
 
 
 router = APIRouter(tags=["whatsapp"])
@@ -35,7 +37,7 @@ def _resolve_business(sender: str, recipient: str):
     business = get_business_by_whatsapp_number(recipient)
     if business:
         return business
-    return get_business_by_vendor_phone(sender)
+    return get_business_by_service_provider_phone(sender)
 
 
 def _is_duplicate_webhook(message_sid: str, sender: str, body: str) -> bool:
@@ -90,6 +92,7 @@ async def whatsapp_webhook(request: Request) -> Response:
     sender = normalize_phone(str(incoming.get("from") or ""))
     recipient = normalize_phone(str(incoming.get("to") or ""))
     body = str(incoming.get("message") or "")
+    attachments = list(incoming.get("attachments") or [])
     message_type = str(incoming.get("type") or "text")
     message_id = str(incoming.get("message_id") or "")
     _log_whatsapp(
@@ -107,8 +110,8 @@ async def whatsapp_webhook(request: Request) -> Response:
             persist_delivery_status(dict(incoming.get("status_payload") or {}), str(business.get("business_id") or ""))
         _log_whatsapp("webhook_status_processed", message_id=message_id, status=incoming.get("status"))
         return Response(content="", media_type="text/plain", status_code=200)
-    if message_type != "text" or not body or not sender:
-        _log_whatsapp("webhook_ignored_non_text", provider=getattr(provider, "provider_name", ""), message_type=message_type, message_id=message_id)
+    if not sender:
+        _log_whatsapp("webhook_ignored_missing_sender", provider=getattr(provider, "provider_name", ""), message_type=message_type, message_id=message_id)
         return Response(content="", media_type="text/plain", status_code=200)
 
     if _is_duplicate_webhook(message_id, sender, body):
@@ -120,7 +123,49 @@ async def whatsapp_webhook(request: Request) -> Response:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active business matched this WhatsApp channel.")
     track_last_user_interaction(str(business.get("business_id") or ""), sender)
 
-    role = "vendor" if sender == business.get("vendor_phone") else "customer"
+    provider_phone = business.get("service_provider_phone") or business.get("vendor_phone")
+    if sender == provider_phone:
+        get_collection("interaction_events").insert_one(
+            {
+                "business_id": str(business.get("business_id") or ""),
+                "phone": sender,
+                "kind": "service_provider_whatsapp_ignored",
+                "payload": {"message": body},
+                "created_at": utc_now(),
+            }
+        )
+        _log_whatsapp("service_provider_message_ignored", sender=sender, business_id=business.get("business_id"))
+        return Response(content="", media_type="text/plain", status_code=200)
+
+    role = "customer"
+    multimodal = ingest_multimodal_message(
+        business_id=str(business.get("business_id") or ""),
+        phone=sender,
+        incoming=incoming,
+        role=role,
+    )
+    body = str(multimodal.get("normalized_text") or body or "").strip()
+    if not body and attachments:
+        body = "Client shared media related to the service request."
+    if not body:
+        _log_whatsapp("webhook_ignored_empty_body", sender=sender, business_id=business.get("business_id"), message_type=message_type)
+        return Response(content="", media_type="text/plain", status_code=200)
+    conversation_state = get_collection("conversation_state").find_one({"business_id": business["business_id"], "phone": sender}) or {}
+    manual_override = dict(conversation_state.get("manual_override") or {})
+    if manual_override.get("active"):
+        append_history(sender, "user", body, business["business_id"])
+        get_collection("interaction_events").insert_one(
+            {
+                "business_id": business["business_id"],
+                "phone": sender,
+                "kind": "manual_override_inbound",
+                "payload": {"message": body},
+                "created_at": utc_now(),
+            }
+        )
+        _log_whatsapp("manual_override_inbound", sender=sender, business_id=business.get("business_id"))
+        return Response(content="", media_type="text/plain", status_code=200)
+
     graceful_reply = "We received your message. Please try again shortly."
     try:
         reply = await process_incoming_message(

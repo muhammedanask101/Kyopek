@@ -21,8 +21,9 @@ REFRESH_TOKEN_DAYS = 30
 REFRESH_COOKIE_NAME = "wa_refresh_token"
 ROLE_SUPERADMIN = "superadmin"
 ROLE_BUSINESS_ADMIN = "business_admin"
-ROLE_VENDOR = "vendor"
-ALLOWED_ROLES = {ROLE_SUPERADMIN, ROLE_BUSINESS_ADMIN, ROLE_VENDOR}
+ROLE_SERVICE_PROVIDER = "service_provider"
+ROLE_VENDOR = "vendor"  # Legacy alias.
+ALLOWED_ROLES = {ROLE_SUPERADMIN, ROLE_BUSINESS_ADMIN, ROLE_SERVICE_PROVIDER, ROLE_VENDOR}
 
 PLAN_FEATURES = {
     "basic": {"agreements", "settings", "onboarding", "subscription"},
@@ -38,6 +39,13 @@ PLAN_FEATURES = {
         "activity_logs",
     },
 }
+
+
+def _normalize_role(role: str) -> str:
+    normalized = str(role or "").strip().lower()
+    if normalized == ROLE_VENDOR:
+        return ROLE_SERVICE_PROVIDER
+    return normalized
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -150,7 +158,7 @@ def _serialize_user(document: dict[str, Any]) -> dict[str, Any]:
         "user_id": str(document.get("user_id") or document.get("_id")),
         "email": document.get("email"),
         "name": document.get("name") or "",
-        "role": document.get("role"),
+        "role": _normalize_role(str(document.get("role") or "")),
         "business_id": document.get("business_id"),
         "active": bool(document.get("active", True)),
         "created_at": to_iso(parse_datetime(document.get("created_at"))),
@@ -172,7 +180,7 @@ def _get_user_document(email: str) -> Optional[dict[str, Any]]:
 
 
 def create_user(*, email: str, password: str, role: str, name: str, business_id: Optional[str] = None) -> dict[str, Any]:
-    normalized_role = role.strip().lower()
+    normalized_role = _normalize_role(role)
     if normalized_role not in ALLOWED_ROLES:
         raise ValueError("Unsupported role.")
     normalized_email = email.strip().lower()
@@ -335,7 +343,7 @@ def get_current_user(
         return {
             "user_id": payload.get("sub"),
             "email": payload.get("email"),
-            "role": payload.get("role"),
+            "role": _normalize_role(str(payload.get("role") or "")),
             "business_id": payload.get("business_id"),
         }
     raise HTTPException(status_code=401, detail="Authentication required.")
@@ -351,13 +359,15 @@ def get_current_api_user(authorization: Optional[str] = Header(default=None)) ->
     return {
         "user_id": payload.get("sub"),
         "email": payload.get("email"),
-        "role": payload.get("role"),
+        "role": _normalize_role(str(payload.get("role") or "")),
         "business_id": payload.get("business_id"),
     }
 
 
 def require_roles(user: dict[str, Any], *roles: str) -> dict[str, Any]:
-    if user.get("role") not in set(roles):
+    actual_role = _normalize_role(str(user.get("role") or ""))
+    accepted_roles = {_normalize_role(role) for role in roles}
+    if actual_role not in accepted_roles:
         raise HTTPException(status_code=403, detail="Insufficient permissions.")
     return user
 

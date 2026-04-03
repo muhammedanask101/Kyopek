@@ -69,7 +69,7 @@ def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
         payload = NegotiationEventPayload(**args)
         if not payload.agreement_id or not payload.message:
             return False, "record_negotiation_event requires agreement_id and message"
-        if payload.sender not in {"client", "contractor", "vendor", "agent"}:
+        if payload.sender not in {"client", "contractor", "service_provider", "vendor", "agent"}:
             return False, "record_negotiation_event.sender is invalid"
         return True, ""
     if action == "confirm_agreement":

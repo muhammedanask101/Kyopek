@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function SignupRedirectPage() {
-  redirect("/contractor-onboarding");
+  redirect("/service-provider-onboarding");
 }

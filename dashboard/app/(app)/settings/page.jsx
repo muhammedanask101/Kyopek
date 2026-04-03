@@ -74,7 +74,7 @@ export default function SettingsPage() {
           <Panel title="Operational footprint" subtitle="High-level platform counters surfaced from the live usage endpoints.">
             <div className="grid gap-3 md:grid-cols-2">
               <MiniStat label="Customers tracked" value={usage.customers || 0} />
-              <MiniStat label="Contract workers tracked" value={usage.contractors || 0} />
+              <MiniStat label="Service providers tracked" value={usage.service_providers || 0} />
               <MiniStat label="Signed agreements" value={overview.signed_agreements || 0} />
               <MiniStat label="Recent activity" value={overview.recent_activity_count || 0} />
             </div>
@@ -110,6 +110,9 @@ export default function SettingsPage() {
           </Field>
           <Field label="Contact phone">
             <input value={form.contact_phone || ""} onChange={(e) => setForm((state) => ({ ...state, contact_phone: e.target.value }))} />
+          </Field>
+          <Field label="Service provider phone">
+            <input value={form.service_provider_phone || form.vendor_phone || ""} onChange={(e) => setForm((state) => ({ ...state, service_provider_phone: e.target.value }))} />
           </Field>
           <Field label="Address">
             <input value={form.address || ""} onChange={(e) => setForm((state) => ({ ...state, address: e.target.value }))} />

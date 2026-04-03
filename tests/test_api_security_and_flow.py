@@ -45,6 +45,7 @@ if "fastapi" not in sys.modules:
     fastapi.Form = lambda default="": default
     fastapi.Header = lambda default=None, **kwargs: default
     fastapi.HTTPException = _HTTPException
+    fastapi.Query = lambda default=None, **kwargs: default
     fastapi.Request = object
     fastapi.Response = _Response
     fastapi.status = types.SimpleNamespace(HTTP_400_BAD_REQUEST=400, HTTP_404_NOT_FOUND=404)
@@ -74,6 +75,9 @@ if "pydantic" not in sys.modules:
             for key, value in kwargs.items():
                 setattr(self, key, value)
 
+        def model_dump(self, **kwargs):
+            return dict(self.__dict__)
+
     pydantic.BaseModel = _BaseModel
     pydantic.Field = lambda default=None, **kwargs: default
     sys.modules["pydantic"] = pydantic
@@ -99,6 +103,7 @@ if "bcrypt" not in sys.modules:
 
 from fastapi import HTTPException, Response
 
+from app.routes import api_dashboard as api_dashboard_route
 from app.routes import onboarding as onboarding_route
 from app.routes import whatsapp as whatsapp_route
 from app.services import auth as auth_mod
@@ -198,6 +203,10 @@ class ApiSecurityAndFlowTests(unittest.TestCase):
         self.assertEqual(recorded, {"business_id": "biz_new", "step": "signup"})
 
     def test_whatsapp_webhook_gracefully_falls_back_on_agent_failure(self) -> None:
+        collections = {
+            "conversation_state": _FakeCollection(),
+        }
+
         async def _verify(_request) -> bool:
             return True
 
@@ -227,16 +236,22 @@ class ApiSecurityAndFlowTests(unittest.TestCase):
                             with patch.object(whatsapp_route, "_reserve_distributed_dedupe_key", return_value=True):
                                 with patch.object(whatsapp_route, "process_incoming_message", side_effect=_raise):
                                     with patch.object(whatsapp_route, "track_last_user_interaction", return_value=None):
-                                        with patch.object(whatsapp_route, "send_whatsapp_message_async", side_effect=_send) as send_mock:
-                                            response = asyncio.run(
-                                                whatsapp_route.whatsapp_webhook(
-                                                    request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
-                                                )
-                                            )
+                                        with patch.object(whatsapp_route, "ingest_multimodal_message", return_value={"normalized_text": "hello", "attachments": [], "requirements": {}, "risk_signals": [], "service_provider_cautions": [], "media_ids": [], "style": "english"}):
+                                            with patch.object(whatsapp_route, "get_collection", side_effect=lambda name: collections[name]):
+                                                with patch.object(whatsapp_route, "send_whatsapp_message_async", side_effect=_send) as send_mock:
+                                                    response = asyncio.run(
+                                                        whatsapp_route.whatsapp_webhook(
+                                                            request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
+                                                        )
+                                                    )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(send_mock.call_args.args[1], "We received your message. Please try again shortly.")
 
     def test_whatsapp_webhook_meta_payload_reaches_agent_with_normalized_message(self) -> None:
+        collections = {
+            "conversation_state": _FakeCollection(),
+        }
+
         async def _verify(_request) -> bool:
             return True
 
@@ -270,15 +285,99 @@ class ApiSecurityAndFlowTests(unittest.TestCase):
                             with patch.object(whatsapp_route, "_reserve_distributed_dedupe_key", return_value=True):
                                 with patch.object(whatsapp_route, "process_incoming_message", side_effect=_process):
                                     with patch.object(whatsapp_route, "track_last_user_interaction", return_value=None):
-                                        with patch.object(whatsapp_route, "send_whatsapp_message_async", side_effect=_send) as send_mock:
-                                            response = asyncio.run(
-                                                whatsapp_route.whatsapp_webhook(
-                                                    request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
-                                                )
-                                            )
+                                        with patch.object(whatsapp_route, "ingest_multimodal_message", return_value={"normalized_text": "Need 2 coffees", "attachments": [], "requirements": {}, "risk_signals": [], "service_provider_cautions": [], "media_ids": [], "style": "english"}):
+                                            with patch.object(whatsapp_route, "get_collection", side_effect=lambda name: collections[name]):
+                                                with patch.object(whatsapp_route, "send_whatsapp_message_async", side_effect=_send) as send_mock:
+                                                    response = asyncio.run(
+                                                        whatsapp_route.whatsapp_webhook(
+                                                            request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
+                                                        )
+                                                    )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(send_mock.call_args.args[0], "whatsapp:+919876543210")
         self.assertEqual(send_mock.call_args.args[1], "Order noted")
+
+    def test_whatsapp_service_provider_messages_are_ignored(self) -> None:
+        async def _verify(_request) -> bool:
+            return True
+
+        class _Provider:
+            provider_name = "meta"
+
+            def parse_incoming(self, payload):
+                return {
+                    "from": "whatsapp:+91123",
+                    "to": "whatsapp:+919999999999",
+                    "message": "approve this",
+                    "type": "text",
+                    "message_id": "wamid.vendor",
+                }
+
+        collections = {"interaction_events": _FakeCollection()}
+        whatsapp_route._RECENT_WEBHOOKS.clear()
+        with patch.object(whatsapp_route, "verify_request", side_effect=_verify):
+            with patch.object(whatsapp_route, "get_messaging_provider", return_value=_Provider()):
+                with patch.object(whatsapp_route, "_read_incoming_payload", return_value={"entry": []}):
+                    with patch.object(whatsapp_route, "_resolve_business", return_value={"business_id": "biz_1", "name": "Shop", "vendor_phone": "whatsapp:+91123", "whatsapp_number": "whatsapp:+91999"}):
+                        with patch.object(whatsapp_route, "_reserve_distributed_dedupe_key", return_value=True):
+                            with patch.object(whatsapp_route, "get_collection", side_effect=lambda name: collections[name]):
+                                with patch.object(whatsapp_route, "track_last_user_interaction", return_value=None):
+                                    with patch.object(whatsapp_route, "ingest_multimodal_message", return_value={"normalized_text": "approve this", "attachments": [], "requirements": {}, "risk_signals": [], "service_provider_cautions": [], "media_ids": [], "style": "english"}):
+                                        with patch.object(whatsapp_route, "process_incoming_message") as process_mock:
+                                            with patch.object(whatsapp_route, "send_whatsapp_message_async") as send_mock:
+                                                response = asyncio.run(
+                                                    whatsapp_route.whatsapp_webhook(
+                                                        request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
+                                                    )
+                                                )
+        self.assertEqual(response.status_code, 200)
+        process_mock.assert_not_called()
+        send_mock.assert_not_called()
+        self.assertEqual(collections["interaction_events"].docs[0]["kind"], "service_provider_whatsapp_ignored")
+
+    def test_whatsapp_manual_override_skips_agent_reply(self) -> None:
+        async def _verify(_request) -> bool:
+            return True
+
+        class _Provider:
+            provider_name = "meta"
+
+            def parse_incoming(self, payload):
+                return {
+                    "from": "whatsapp:+919876543210",
+                    "to": "whatsapp:+919999999999",
+                    "message": "Need help now",
+                    "type": "text",
+                    "message_id": "wamid.manual",
+                }
+
+        collections = {
+            "interaction_events": _FakeCollection(),
+            "conversation_state": _FakeCollection(),
+        }
+        collections["conversation_state"].docs.append({"business_id": "biz_1", "phone": "whatsapp:+919876543210", "manual_override": {"active": True}})
+        whatsapp_route._RECENT_WEBHOOKS.clear()
+        with patch.object(whatsapp_route, "verify_request", side_effect=_verify):
+            with patch.object(whatsapp_route, "get_messaging_provider", return_value=_Provider()):
+                with patch.object(whatsapp_route, "_read_incoming_payload", return_value={"entry": []}):
+                    with patch.object(whatsapp_route, "_resolve_business", return_value={"business_id": "biz_1", "name": "Shop", "vendor_phone": "whatsapp:+91123", "whatsapp_number": "whatsapp:+91999"}):
+                        with patch.object(whatsapp_route, "_reserve_distributed_dedupe_key", return_value=True):
+                            with patch.object(whatsapp_route, "get_collection", side_effect=lambda name: collections[name]):
+                                with patch.object(whatsapp_route, "track_last_user_interaction", return_value=None):
+                                    with patch.object(whatsapp_route, "ingest_multimodal_message", return_value={"normalized_text": "Need help now", "attachments": [], "requirements": {}, "risk_signals": [], "service_provider_cautions": [], "media_ids": [], "style": "english"}):
+                                        with patch.object(whatsapp_route, "append_history") as history_mock:
+                                            with patch.object(whatsapp_route, "process_incoming_message") as process_mock:
+                                                with patch.object(whatsapp_route, "send_whatsapp_message_async") as send_mock:
+                                                    response = asyncio.run(
+                                                        whatsapp_route.whatsapp_webhook(
+                                                            request=SimpleNamespace(url="https://example.com/webhook/whatsapp", headers={"content-type": "application/json"}),
+                                                        )
+                                                    )
+        self.assertEqual(response.status_code, 200)
+        history_mock.assert_called_once()
+        process_mock.assert_not_called()
+        send_mock.assert_not_called()
+        self.assertEqual(collections["interaction_events"].docs[0]["kind"], "manual_override_inbound")
 
     def test_whatsapp_deduplication_uses_distributed_reservation(self) -> None:
         whatsapp_route._RECENT_WEBHOOKS.clear()
@@ -287,6 +386,21 @@ class ApiSecurityAndFlowTests(unittest.TestCase):
             second = whatsapp_route._is_duplicate_webhook("SMX", "whatsapp:+91123", "Hello")
         self.assertFalse(first)
         self.assertTrue(second)
+
+    def test_business_client_brief_route_returns_payload(self) -> None:
+        user = {"role": auth_mod.ROLE_BUSINESS_ADMIN, "business_id": "biz_1"}
+        with patch.object(api_dashboard_route, "get_workspace_client_brief", return_value={"client": {"phone": "whatsapp:+919876543210"}}):
+            result = api_dashboard_route.business_client_brief("whatsapp:+919876543210", user=user)
+        self.assertTrue(result["success"])
+        self.assertEqual(result["data"]["client"]["phone"], "whatsapp:+919876543210")
+
+    def test_business_client_brief_download_returns_attachment(self) -> None:
+        user = {"role": auth_mod.ROLE_BUSINESS_ADMIN, "business_id": "biz_1"}
+        with patch.object(api_dashboard_route, "export_workspace_client_brief", return_value={"filename": "provider-brief-test.md", "content": "# Brief"}):
+            response = api_dashboard_route.business_client_brief_download("whatsapp:+919876543210", user=user)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, "# Brief")
+        self.assertIn("provider-brief-test.md", response.headers.get("Content-Disposition", ""))
 
 
 if __name__ == "__main__":
