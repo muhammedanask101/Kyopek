@@ -4,10 +4,14 @@ import json
 import re
 from typing import Any, Dict, List
 
+from app.services.agent.deal_state import infer_deal_snapshot, permission_summary
 from app.services.agent.prompts import build_planner_messages
 from app.services.agent.tools import rank_tools
 from app.services.agent.types import PlannerDecision, ToolObservation
 from app.services.llm import call_agent_llm
+
+
+SENSITIVE_ACTIONS = {"create_agreement_draft", "send_to_contractor_for_approval", "update_agreement_terms", "record_negotiation_event", "confirm_agreement", "finalize_contract", "create_change_order"}
 
 
 def _log_planner(event: str, **details: Any) -> None:
@@ -42,7 +46,21 @@ def choose_next_action(*, user_message: str, user: Dict[str, Any], state: Dict[s
             payload = json.loads(payload)
         except json.JSONDecodeError:
             return deterministic or PlannerDecision(action="respond", message=_state_prompt(focus), confidence=0.45)
-    decision = PlannerDecision(
+    decision = _payload_to_decision(payload, analysis)
+    if _should_run_second_pass(decision, analysis, state):
+        try:
+            second_payload = call_agent_llm(messages, tier=strategy.get("llm_tier", "balanced"), second_pass=True)
+            second_decision = _payload_to_decision(second_payload, analysis)
+            if second_decision.action:
+                second_decision.metadata["second_pass_used"] = True
+                decision = second_decision
+        except Exception as exc:
+            _log_planner("second_pass_failed", action=decision.action, error=str(exc))
+    return _enforce_guardrails(decision, focus, state, analysis, user)
+
+
+def _payload_to_decision(payload: Dict[str, Any], analysis: Dict[str, Any]) -> PlannerDecision:
+    return PlannerDecision(
         action=str(payload.get("action") or "respond").strip() or "respond",
         arguments=dict(payload.get("arguments") or {}),
         message=str(payload.get("message") or "").strip(),
@@ -53,7 +71,17 @@ def choose_next_action(*, user_message: str, user: Dict[str, Any], state: Dict[s
         uncertainty=float(payload.get("uncertainty") or analysis.get("uncertainty") or 0.0),
         metadata={"provider": payload.get("provider"), "model": payload.get("model")},
     )
-    return _enforce_guardrails(decision, focus, state, analysis, user)
+
+
+def _should_run_second_pass(decision: PlannerDecision, analysis: Dict[str, Any], state: Dict[str, Any]) -> bool:
+    if decision.action not in SENSITIVE_ACTIONS:
+        return False
+    if decision.confidence < 0.7 or decision.uncertainty > 0.32:
+        return True
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
+    if decision.action in {"confirm_agreement", "finalize_contract"} and snapshot.get("clarity_pending_count"):
+        return True
+    return False
 
 
 def should_interrupt_workflow(current_workflow: Dict[str, Any], intent: str, message: str) -> bool:
@@ -61,33 +89,34 @@ def should_interrupt_workflow(current_workflow: Dict[str, Any], intent: str, mes
 
 
 def route_by_phase(phase: str, message: str, state: Dict[str, Any], analysis: Dict[str, Any]) -> PlannerDecision | None:
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
+    permissions = permission_summary(snapshot)
     sales_session = dict(state.get("sales_session") or {})
-    agreement_id = state.get("last_agreement_id") or sales_session.get("active_agreement_id")
+    agreement_id = str(snapshot.get("agreement_id") or state.get("last_agreement_id") or sales_session.get("active_agreement_id") or "")
     if _prefer_conversational_answer(analysis, state):
         return None
     lowered = str(message or "").strip().lower()
     consultation = dict(sales_session.get("provider_consultation") or {})
     signing = dict(sales_session.get("signing") or {})
-    active_offer = dict(sales_session.get("active_offer") or {})
     contract_review = dict(sales_session.get("contract_review") or {})
     progression_risk = _progression_risk(state)
 
-    if phase == "pending_contractor" and agreement_id and any(token in lowered for token in {"approved", "approve", "yes contractor"}):
-        return PlannerDecision(action="contractor_approve", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="legacy_pending_contractor_approval_route", confidence=0.91)
-    if phase == "agreed" and agreement_id and analysis.get("probable_yes"):
-        return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="legacy_agreed_confirmation_route", confidence=0.91)
     if phase == "confirmation_pending" and agreement_id and any(token in lowered for token in {"signed", "otp", "done", "confirmed"}):
         return PlannerDecision(action="finalize_contract", arguments={"agreement_id": agreement_id, "otp_verified": True, "raw_message": message}, rationale="legacy_confirmation_pending_finalize_route", confidence=0.92)
+    if phase == "agreed" and agreement_id and analysis.get("probable_yes"):
+        return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="legacy_agreed_confirmation_route", confidence=0.91)
+    if phase == "pending_contractor" and agreement_id and any(token in lowered for token in {"approved", "approve", "yes contractor"}):
+        return PlannerDecision(action="contractor_approve", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="legacy_pending_contractor_approval_route", confidence=0.91)
 
     if analysis.get("provider_message") and agreement_id and consultation.get("status") == "awaiting":
         if any(token in lowered for token in {"approved", "approve", "yes", "looks good", "go ahead"}) and not analysis.get("counter_offer"):
             return PlannerDecision(action="contractor_approve", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="provider_approved_active_consultation", confidence=0.92)
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "service_provider", "raw_message": message}, rationale="provider_counter_or_revision", confidence=0.88)
 
-    if agreement_id and signing.get("contract_sent_at") and any(token in lowered for token in {"signed", "done", "confirmed", "completed"}):
+    if agreement_id and permissions["finalize_contract"] and any(token in lowered for token in {"signed", "otp", "done", "confirmed", "completed"}):
         return PlannerDecision(action="finalize_contract", arguments={"agreement_id": agreement_id, "otp_verified": True, "raw_message": message}, rationale="signing_complete_route", confidence=0.9)
 
-    if agreement_id and active_offer.get("provider_approved") and analysis.get("probable_yes") and not signing.get("contract_sent_at"):
+    if agreement_id and permissions["confirm_agreement"] and analysis.get("probable_yes") and not signing.get("contract_sent_at"):
         return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="client_acceptance_route", confidence=0.9)
 
     if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
@@ -98,14 +127,14 @@ def route_by_phase(phase: str, message: str, state: Dict[str, Any], analysis: Di
             confidence=0.83,
         )
 
-    if agreement_id and contract_review.get("pending_items") and not contract_review.get("ready_for_signing") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
+    if agreement_id and snapshot.get("clarity_pending_count") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
         return None
 
-    if agreement_id and contract_review.get("pending_items") and not contract_review.get("ready_for_signing") and not analysis.get("probable_yes"):
+    if agreement_id and snapshot.get("clarity_pending_count") and not analysis.get("probable_yes") and not analysis.get("provider_message") and (analysis.get("asks_terms_clarification") or analysis.get("transactional_intent")):
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="capture_pre_signing_clarification", confidence=0.82)
 
     if agreement_id and analysis.get("counter_offer"):
-        if phase in {"signed", "post_agreement"}:
+        if snapshot.get("signed"):
             return PlannerDecision(action="create_change_order", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="post_sign_change_order_route", confidence=0.86)
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="client_counter_offer_route", confidence=0.88)
 
@@ -137,12 +166,13 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
     sales_session = dict(state.get("sales_session") or {})
     if _prefer_conversational_answer(analysis, state):
         return None
-    agreement_id = state.get("last_agreement_id") or sales_session.get("active_agreement_id") or state.get("agreement_context", {}).get("agreement_id")
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
+    permissions = permission_summary(snapshot)
+    agreement_id = str(snapshot.get("agreement_id") or state.get("last_agreement_id") or sales_session.get("active_agreement_id") or state.get("agreement_context", {}).get("agreement_id") or "")
     provider_phone = sales_session.get("provider_phone") or state.get("last_contractor_phone") or state.get("agreement_context", {}).get("contractor_phone")
     current_terms = dict((sales_session.get("active_offer") or {}).get("terms") or state.get("agreement_context", {}).get("terms") or {})
     extracted_terms = _extract_terms(message, existing=current_terms)
     consultation = dict(sales_session.get("provider_consultation") or {})
-    active_offer = dict(sales_session.get("active_offer") or {})
     signing = dict(sales_session.get("signing") or {})
     contract_review = dict(sales_session.get("contract_review") or {})
     progression_risk = _progression_risk(state)
@@ -152,10 +182,10 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
             return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "service_provider", "raw_message": message}, rationale="provider_revision_after_consultation", confidence=0.88)
         return PlannerDecision(action="contractor_approve", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="provider_approval_after_consultation", confidence=0.91)
 
-    if agreement_id and signing.get("contract_sent_at") and any(token in str(message or "").lower() for token in {"signed", "done", "confirmed", "completed"}):
+    if agreement_id and permissions["finalize_contract"] and any(token in str(message or "").lower() for token in {"signed", "done", "confirmed", "completed"}):
         return PlannerDecision(action="finalize_contract", arguments={"agreement_id": agreement_id, "otp_verified": True, "raw_message": message}, rationale="finalize_after_signing_confirmation", confidence=0.86)
 
-    if agreement_id and analysis.get("probable_yes") and active_offer.get("provider_approved") and not signing.get("contract_sent_at"):
+    if agreement_id and permissions["confirm_agreement"] and analysis.get("probable_yes") and not signing.get("contract_sent_at"):
         return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="client_accepts_offer", confidence=0.85)
 
     if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
@@ -166,19 +196,16 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
             confidence=0.81,
         )
 
-    if agreement_id and contract_review.get("pending_items") and not contract_review.get("ready_for_signing") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
+    if agreement_id and snapshot.get("clarity_pending_count") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
         return None
 
-    if agreement_id and contract_review.get("pending_items") and not contract_review.get("ready_for_signing") and not analysis.get("probable_yes"):
+    if agreement_id and snapshot.get("clarity_pending_count") and not analysis.get("probable_yes") and (analysis.get("asks_terms_clarification") or analysis.get("transactional_intent")):
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="capture_contract_clarification", confidence=0.81)
 
     if agreement_id and analysis.get("counter_offer"):
-        if phase in {"signed", "post_agreement"}:
+        if snapshot.get("signed"):
             return PlannerDecision(action="create_change_order", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="post_sign_change_order", confidence=0.84)
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": _extract_change_request(message), "sender": "client", "raw_message": message}, rationale="client_counter_offer", confidence=0.86)
-
-    if agreement_id and analysis.get("asks_pricing") and consultation.get("status") != "awaiting" and not active_offer.get("provider_approved"):
-        return PlannerDecision(action="send_to_contractor_for_approval", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="needs_provider_signoff_before_quote", confidence=0.84)
 
     if not agreement_id and (analysis.get("asks_pricing") or analysis.get("counter_offer") or analysis.get("buying_signal") or _has_service_signal(message)):
         return PlannerDecision(
@@ -194,7 +221,7 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
             confidence=0.8,
         )
 
-    if agreement_id and consultation.get("status") == "idle" and active_offer.get("terms") and not active_offer.get("provider_approved") and (analysis.get("asks_pricing") or analysis.get("counter_offer") or analysis.get("buying_signal")):
+    if agreement_id and permissions["send_for_provider_approval"] and (analysis.get("asks_pricing") or analysis.get("counter_offer") or analysis.get("buying_signal")):
         return PlannerDecision(action="send_to_contractor_for_approval", arguments={"agreement_id": agreement_id, "raw_message": message}, rationale="consult_provider_before_presenting", confidence=0.83)
 
     if agreement_id and analysis.get("probable_followup") and not analysis.get("revives_conversation"):
@@ -209,11 +236,23 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
 def _enforce_guardrails(decision: PlannerDecision, phase: str, state: Dict[str, Any], analysis: Dict[str, Any], user: Dict[str, Any]) -> PlannerDecision:
     if decision.action == "respond":
         return decision
-    agreement_id = state.get("last_agreement_id") or (state.get("sales_session") or {}).get("active_agreement_id")
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
+    permissions = permission_summary(snapshot)
+    agreement_id = str(snapshot.get("agreement_id") or state.get("last_agreement_id") or (state.get("sales_session") or {}).get("active_agreement_id") or "")
     provider_phone = (state.get("sales_session") or {}).get("provider_phone") or state.get("last_contractor_phone")
     if decision.action in {"send_to_contractor_for_approval", "contractor_approve", "update_agreement_terms", "record_negotiation_event", "confirm_agreement", "finalize_contract", "create_change_order", "schedule_followup"} and not agreement_id:
         fallback = deterministic_phase_action(phase, str(decision.arguments.get("raw_message") or ""), state, analysis, user=user)
         return fallback or PlannerDecision(action="respond", message="I need an active deal context before I can do that.", confidence=0.55)
+    if decision.action == "create_change_order" and not permissions["create_change_order"]:
+        return PlannerDecision(action="respond", message="I can only treat this as a formal change request after the agreement is signed.", confidence=0.72)
+    if decision.action == "confirm_agreement" and not permissions["confirm_agreement"]:
+        if snapshot.get("clarity_pending_count"):
+            return PlannerDecision(action="respond", message=_risk_clarification_message(_progression_risk(state), dict(((state.get("sales_session") or {}).get("contract_review") or {}))), confidence=0.74, rationale="confirmation_blocked_by_clarity")
+        return PlannerDecision(action="respond", message="I still need the provider-approved terms clearly aligned before I can move this into contract signing.", confidence=0.72, rationale="confirmation_blocked_by_approval")
+    if decision.action == "finalize_contract" and not permissions["finalize_contract"]:
+        return PlannerDecision(action="respond", message="I need the contract review and signature step completed before I can finalize this agreement.", confidence=0.72, rationale="finalize_blocked_by_signing")
+    if decision.action == "send_to_contractor_for_approval" and not permissions["send_for_provider_approval"] and snapshot.get("provider_approved"):
+        return PlannerDecision(action="respond", message="The latest terms already have provider approval. Tell me the exact client concern or next step you want me to address.", confidence=0.68, rationale="approval_already_present")
     if decision.action == "create_agreement_draft":
         decision.arguments = {
             **decision.arguments,
@@ -236,16 +275,66 @@ def _enforce_guardrails(decision: PlannerDecision, phase: str, state: Dict[str, 
 
 def _extract_terms(message: str, existing: Dict[str, Any]) -> Dict[str, Any]:
     text = str(message or "")
+    text_lower = text.lower()
     price = _extract_money_amount_normalized(text)
     timeline = _extract_timeline_phrase(text)
     scope = _extract_scope_signal(text) or str(existing.get("scope_of_work") or text).strip()
+    materials = list(existing.get("materials") or [])
+    conditions = list(existing.get("conditions") or [])
+    payment_terms = list(existing.get("payment_terms") or [])
+    assumptions = list(existing.get("assumptions") or [])
+    exclusions = list(existing.get("exclusions") or [])
+    client_responsibilities = list(existing.get("client_responsibilities") or [])
+    deliverables = list(existing.get("deliverables") or [])
+    warranty = str(existing.get("warranty") or "")
+    availability_window = str(existing.get("availability_window") or "")
+    validity_window = str(existing.get("validity_window") or "")
+    note = _conditionish_note(text)
+    payment_note = _extract_clause_fragment(text, {"deposit", "advance", "payment", "milestone"})
+    exclusion_note = _extract_clause_fragment(text, {"exclude", "not include", "outside scope", "extra"})
+    responsibility_note = _extract_clause_fragment(text, {"access", "approval", "client provides", "customer provides", "site ready"})
+    deliverable_note = _extract_clause_fragment(text, {"deliver", "completion", "finish", "handover"})
+    assumption_note = _extract_clause_fragment(text, {"assume", "subject to", "depends on", "if site"})
+    warranty_note = _extract_clause_fragment(text, {"warranty", "guarantee", "support"})
+    material_note = _extract_clause_fragment(text, {"material", "materials", "paint", "parts", "tools"})
+    if material_note:
+        materials = _append_unique(materials, material_note)
+    if payment_note:
+        payment_terms = _append_unique(payment_terms, payment_note)
+    if exclusion_note:
+        exclusions = _append_unique(exclusions, exclusion_note)
+    if responsibility_note:
+        client_responsibilities = _append_unique(client_responsibilities, responsibility_note)
+    if deliverable_note:
+        deliverables = _append_unique(deliverables, deliverable_note)
+    if assumption_note:
+        assumptions = _append_unique(assumptions, assumption_note)
+    if warranty_note:
+        warranty = warranty or warranty_note
+    if note and any(token in text_lower for token in {"included", "labour included", "materials included"}):
+        conditions = _append_unique(conditions, note)
+    validity_match = re.search(r"(\d+\s*(?:day|days|week|weeks|month|months))\s*(?:valid|validity)", text.lower())
+    if validity_match and not validity_window:
+        validity_window = validity_match.group(1)
+    if any(token in text.lower() for token in {"9am", "10am", "11am", "morning", "evening", "between"}) and not availability_window:
+        availability_window = text[:160].strip()
     return {
         "scope_of_work": scope or "Service details to confirm",
         "price": float(price if price is not None else existing.get("price") or 0.0),
         "timeline": timeline or str(existing.get("timeline") or "To be confirmed"),
         "milestones": list(existing.get("milestones") or []),
-        "materials": list(existing.get("materials") or []),
-        "conditions": list(existing.get("conditions") or []),
+        "materials": materials,
+        "conditions": conditions if conditions else ([note] if note else []),
+        "deliverables": deliverables,
+        "exclusions": exclusions,
+        "client_responsibilities": client_responsibilities,
+        "provider_responsibilities": list(existing.get("provider_responsibilities") or []),
+        "assumptions": assumptions,
+        "payment_terms": payment_terms,
+        "cancellation_terms": list(existing.get("cancellation_terms") or []),
+        "warranty": warranty,
+        "availability_window": availability_window,
+        "validity_window": validity_window,
     }
 
 
@@ -255,22 +344,43 @@ def _extract_change_request(message: str) -> Dict[str, Any]:
     amount = _extract_money_amount_normalized(message)
     timeline = _extract_timeline_phrase(message)
     scope = _extract_scope_signal(message)
+    payment_note = _extract_clause_fragment(message, {"advance", "payment", "deposit"})
+    warranty_note = _extract_clause_fragment(message, {"warranty", "guarantee", "support"})
+    materials_note = _extract_clause_fragment(message, {"materials", "paint", "parts", "tool"})
+    exclusions_note = _extract_clause_fragment(message, {"exclude", "not include", "outside"})
+    responsibility_note = _extract_clause_fragment(message, {"access", "approval", "site ready", "client provides"})
+    deliverable_note = _extract_clause_fragment(message, {"deliver", "completion", "finish", "handover"})
+    note = _conditionish_note(message)
     if amount is not None:
         changes["price"] = amount
     if timeline:
         changes["timeline"] = timeline
     if scope:
         changes["scope_of_work"] = scope
-    if any(token in lowered for token in {"advance", "payment", "warranty", "materials", "visit", "revisions"}):
-        changes["conditions"] = [message]
+    if note:
+        if payment_note:
+            changes["payment_terms"] = [payment_note]
+        if warranty_note:
+            changes["warranty"] = warranty_note
+        if materials_note:
+            changes["materials"] = [materials_note]
+        if exclusions_note:
+            changes["exclusions"] = [exclusions_note]
+        if responsibility_note:
+            changes["client_responsibilities"] = [responsibility_note]
+        if deliverable_note:
+            changes["deliverables"] = [deliverable_note]
+        if "conditions" not in changes and any(token in lowered for token in {"visit", "revisions", "availability", "validity"}):
+            changes["conditions"] = [note]
     if len(changes) == 1:
         changes["conditions"] = [message]
     return changes
 
 
 def _current_focus(state: Dict[str, Any], analysis: Dict[str, Any]) -> str:
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
     sales_session = dict(state.get("sales_session") or {})
-    return str(analysis.get("session_focus") or sales_session.get("current_focus") or analysis.get("phase") or (state.get("workflow") or {}).get("stage") or "qualify")
+    return str(analysis.get("session_focus") or analysis.get("phase") or snapshot.get("focus") or sales_session.get("current_focus") or (state.get("workflow") or {}).get("stage") or "qualify")
 
 
 def _has_service_signal(message: str) -> bool:
@@ -292,9 +402,9 @@ def _can_skip_llm(analysis: Dict[str, Any]) -> bool:
         return False
     if analysis.get("provider_message"):
         return False
-    if analysis.get("counter_offer") or analysis.get("asks_pricing") or analysis.get("wants_signature"):
+    if analysis.get("counter_offer") or analysis.get("asks_pricing") or analysis.get("wants_signature") or analysis.get("asks_terms_clarification"):
         return False
-    if analysis.get("uncertainty", 0.0) > 0.22:
+    if analysis.get("uncertainty", 0.0) > 0.14:
         return False
     return bool(analysis.get("probable_yes") or analysis.get("probable_followup"))
 
@@ -378,6 +488,37 @@ def _extract_money_amount_normalized(message: str) -> float | None:
     elif suffix in {"lakh", "lakhs"}:
         amount *= 100000.0
     return amount
+
+
+def _conditionish_note(message: str) -> str:
+    text = str(message or "").strip()
+    if not text:
+        return ""
+    for splitter in (".", "?", "!", "\n"):
+        if splitter in text:
+            text = text.split(splitter)[0].strip()
+            break
+    return text[:200]
+
+
+def _extract_clause_fragment(message: str, keywords: set[str]) -> str:
+    text = str(message or "").strip()
+    if not text:
+        return ""
+    for chunk in re.split(r"[.!?\n]+", text):
+        candidate = chunk.strip()
+        lowered = candidate.lower()
+        if candidate and any(keyword in lowered for keyword in keywords):
+            return candidate[:200]
+    return ""
+
+
+def _append_unique(items: List[str], value: str) -> List[str]:
+    cleaned = [str(item).strip() for item in items if str(item).strip()]
+    candidate = str(value or "").strip()
+    if candidate and candidate not in cleaned:
+        cleaned.append(candidate)
+    return cleaned[:8]
 
 
 def _observation_to_prompt(observation: ToolObservation) -> Dict[str, Any]:

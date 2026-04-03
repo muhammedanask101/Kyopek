@@ -173,7 +173,31 @@ def _fallback_analysis(
     scope_lower = scope.lower()
     timeline = str(terms.get("timeline") or "").strip().lower()
     conditions = [str(item).strip() for item in list(terms.get("conditions") or []) if str(item).strip()]
+    deliverables = [str(item).strip() for item in list(terms.get("deliverables") or []) if str(item).strip()]
+    exclusions = [str(item).strip() for item in list(terms.get("exclusions") or []) if str(item).strip()]
+    client_responsibilities = [str(item).strip() for item in list(terms.get("client_responsibilities") or []) if str(item).strip()]
+    provider_responsibilities = [str(item).strip() for item in list(terms.get("provider_responsibilities") or []) if str(item).strip()]
+    assumptions = [str(item).strip() for item in list(terms.get("assumptions") or []) if str(item).strip()]
+    payment_terms = [str(item).strip() for item in list(terms.get("payment_terms") or []) if str(item).strip()]
+    cancellation_terms = [str(item).strip() for item in list(terms.get("cancellation_terms") or []) if str(item).strip()]
+    warranty = str(terms.get("warranty") or "").strip()
+    availability_window = str(terms.get("availability_window") or "").strip()
+    validity_window = str(terms.get("validity_window") or "").strip()
     conditions_text = " ".join(conditions).lower()
+    inferred_client_responsibilities = list(client_responsibilities)
+    if not inferred_client_responsibilities:
+        inferred_client_responsibilities = [
+            item for item in conditions
+            if any(token in item.lower() for token in {"client provides", "customer provides", "site access", "approval", "access"})
+        ][:4]
+    inferred_availability = availability_window or next(
+        (
+            item for item in conditions
+            if any(token in item.lower() for token in {"between", "9am", "10am", "morning", "evening"})
+        ),
+        "",
+    )
+    material_sensitive = any(token in scope_lower or token in conditions_text for token in {"paint", "material", "materials", "parts", "fixture", "install", "installation", "repair", "replacement"})
     if not scope or len(scope.split()) < 4:
         ambiguity_flags.append("The scope still reads too briefly to prevent later disagreement about what is included.")
         questions.append("What exact work is included, and what is explicitly outside the scope?")
@@ -188,7 +212,29 @@ def _fallback_analysis(
     if not conditions:
         assumption_flags.append("Payment conditions, access requirements, revisions, or other operating assumptions are still mostly implicit.")
         questions.append("What payment timing, site access, approvals, or client-side dependencies must happen for delivery?")
-    material_sensitive = any(token in scope_lower or token in conditions_text for token in {"paint", "material", "materials", "parts", "fixture", "install", "installation", "repair", "replacement"})
+    if not payment_terms and any(token in (conditions_text + " " + str(business.get("policies") or "").lower()) for token in {"deposit", "advance", "milestone", "upfront"}):
+        assumption_flags.append("Payment timing and trigger conditions are not stated clearly enough yet.")
+        questions.append("What exact payment schedule, deposit requirement, or milestone trigger should the contract state?")
+    if not deliverables and (len(scope.split()) < 8 or any(token in scope_lower for token in {"repair", "installation", "install", "renovation", "support", "complete", "full"})):
+        ambiguity_flags.append("The contract does not yet state the concrete deliverables or completion standard.")
+        questions.append("What exact deliverable, completion standard, or acceptance outcome should the client expect?")
+    if not exclusions and not any(token in conditions_text for token in {"included", "labour included", "paint and labour included"}) and (any(token in scope_lower for token in {"complete", "full", "all", "support", "maintenance", "renovation"}) or material_sensitive):
+        assumption_flags.append("No explicit exclusions are listed, which can create later disputes about extras or implied work.")
+        questions.append("What work, materials, visits, revisions, or support are explicitly excluded unless separately approved?")
+    if not inferred_client_responsibilities and any(token in (scope_lower + " " + conditions_text) for token in {"access", "site", "approval", "materials by client", "client provides", "customer provides"}):
+        assumption_flags.append("Client-side responsibilities such as access, approvals, utilities, or preparation are not explicit.")
+    if not provider_responsibilities and len(scope.split()) < 6:
+        ambiguity_flags.append("Provider responsibilities are not explicit enough to measure completion against them.")
+    if not assumptions and any(token in conditions_text for token in {"subject to", "depends on", "if site", "if wall", "if access"}):
+        assumption_flags.append("Operational assumptions should be named explicitly instead of remaining implicit in the conversation.")
+    if not inferred_availability and any(token in (scope_lower + " " + conditions_text) for token in {"access", "working hours", "between", "morning", "evening"}):
+        assumption_flags.append("Working hours, availability windows, or access windows are not explicit.")
+    if not warranty and any(token in scope_lower for token in {"repair", "install", "installation", "paint", "waterproof", "service", "maintenance"}):
+        questions.append("If any warranty, revisit window, or support period matters, what exactly is it?")
+    if not validity_window and str(business.get("policies") or "").strip():
+        assumption_flags.append("If the offer is time-sensitive, its validity or reconfirmation window should be stated explicitly.")
+    if not cancellation_terms and any(token in conditions_text for token in {"deposit", "advance", "booking"}):
+        assumption_flags.append("Cancellation or rescheduling consequences for prepaid work are not explicit.")
     material_responsibility_stated = any(
         token in conditions_text
         for token in {
@@ -237,10 +283,10 @@ def _fallback_analysis(
         "assumption_flags": assumption_flags[:6],
         "assumption_questions": [question for question in questions if question not in {q for q in questions if "scope" in q.lower() or "completion" in q.lower()}][:4],
         "clarified_obligations": {
-            "service_provider": ["Deliver only the scope stated in the latest approved contract version."],
-            "client": ["Provide timely approvals, information, access, and payments required by the final terms."],
-            "shared_dependencies": ["Any dependency that affects price, timeline, or responsibility should be stated explicitly."],
-            "exclusions": ["Anything not stated in scope or amendments should be treated as excluded until mutually approved."],
+            "service_provider": provider_responsibilities[:6] or ["Deliver only the scope stated in the latest approved contract version."],
+            "client": inferred_client_responsibilities[:6] or ["Provide timely approvals, information, access, and payments required by the final terms."],
+            "shared_dependencies": assumptions[:6] or ["Any dependency that affects price, timeline, or responsibility should be stated explicitly."],
+            "exclusions": exclusions[:6] or ["Anything not stated in scope or amendments should be treated as excluded until mutually approved."],
         },
         "consent_checklist": [
             "The service provider approved the latest commercial terms.",
@@ -295,9 +341,12 @@ def _policy_signals_from_text(text: str) -> List[str]:
 
 
 def _default_summary(terms: Dict[str, Any]) -> str:
+    deliverables = [str(item).strip() for item in list(terms.get("deliverables") or []) if str(item).strip()]
+    deliverable_text = f" Deliverables: {', '.join(deliverables[:2])}." if deliverables else ""
     return (
         f"The current draft covers {str(terms.get('scope_of_work') or 'the requested service').strip()}, "
         f"priced at Rs {float(terms.get('price') or 0.0):.2f}, with a timeline of {str(terms.get('timeline') or 'the agreed timeline').strip()}."
+        f"{deliverable_text}"
     )
 
 

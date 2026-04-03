@@ -237,6 +237,16 @@ def _build_sections(*, agreement: Dict[str, Any], business: Dict[str, Any], term
     conditions = [str(item).strip() for item in list(terms.get("conditions") or []) if str(item).strip()]
     materials = [str(item).strip() for item in list(terms.get("materials") or []) if str(item).strip()]
     milestones = [row for row in list(terms.get("milestones") or []) if isinstance(row, dict)]
+    deliverables = [str(item).strip() for item in list(terms.get("deliverables") or []) if str(item).strip()]
+    exclusions = [str(item).strip() for item in list(terms.get("exclusions") or []) if str(item).strip()]
+    client_responsibilities = [str(item).strip() for item in list(terms.get("client_responsibilities") or []) if str(item).strip()]
+    provider_responsibilities = [str(item).strip() for item in list(terms.get("provider_responsibilities") or []) if str(item).strip()]
+    assumptions = [str(item).strip() for item in list(terms.get("assumptions") or []) if str(item).strip()]
+    payment_terms = [str(item).strip() for item in list(terms.get("payment_terms") or []) if str(item).strip()]
+    cancellation_terms = [str(item).strip() for item in list(terms.get("cancellation_terms") or []) if str(item).strip()]
+    warranty = str(terms.get("warranty") or "").strip()
+    availability_window = str(terms.get("availability_window") or "").strip()
+    validity_window = str(terms.get("validity_window") or "").strip()
     sections: List[Dict[str, Any]] = [
         {
             "title": "Agreement Summary",
@@ -253,7 +263,7 @@ def _build_sections(*, agreement: Dict[str, Any], business: Dict[str, Any], term
             "items": [
                 f"Service to be delivered: {str(terms.get('scope_of_work') or 'Not specified').strip()}",
                 "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
-            ],
+            ] + ([f"Deliverable or completion standard: {item}" for item in deliverables] if deliverables else []),
         },
         {
             "title": "Price And Commercial Terms",
@@ -262,7 +272,9 @@ def _build_sections(*, agreement: Dict[str, Any], business: Dict[str, Any], term
                 f"Final agreed price: Rs {float(terms.get('price') or 0.0):.2f}",
                 "The signed version controls the commercial commitment between both parties.",
             ]
-            + ([f"Specific commercial condition: {item}" for item in conditions] if conditions else []),
+            + ([f"Specific commercial condition: {item}" for item in conditions] if conditions else [])
+            + ([f"Payment term: {item}" for item in payment_terms] if payment_terms else [])
+            + ([f"Offer validity: {validity_window}"] if validity_window else []),
         },
         {
             "title": "Timeline And Delivery",
@@ -270,7 +282,7 @@ def _build_sections(*, agreement: Dict[str, Any], business: Dict[str, Any], term
             "items": [
                 f"Target timeline: {str(terms.get('timeline') or 'Not specified').strip()}",
                 "Delays caused by missing approvals, access, or changes should be captured as an agreed update.",
-            ],
+            ] + ([f"Working or access window: {availability_window}"] if availability_window else []),
         },
     ]
     if materials:
@@ -287,6 +299,33 @@ def _build_sections(*, agreement: Dict[str, Any], business: Dict[str, Any], term
                 "title": "Milestones",
                 "type": "clauses",
                 "items": [f"{str(row.get('title') or 'Milestone').strip()}: {str(row.get('detail') or row.get('amount') or '').strip()}".strip(": ") for row in milestones],
+            }
+        )
+    if provider_responsibilities or client_responsibilities or assumptions:
+        sections.append(
+            {
+                "title": "Responsibilities And Dependencies",
+                "type": "clauses",
+                "items": ([f"Service provider responsibility: {item}" for item in provider_responsibilities] if provider_responsibilities else [])
+                + ([f"Client responsibility: {item}" for item in client_responsibilities] if client_responsibilities else [])
+                + ([f"Shared dependency or assumption: {item}" for item in assumptions] if assumptions else []),
+            }
+        )
+    if exclusions:
+        sections.append(
+            {
+                "title": "Explicit Exclusions",
+                "type": "clauses",
+                "items": [f"Excluded unless separately approved: {item}" for item in exclusions],
+            }
+        )
+    if warranty or cancellation_terms:
+        sections.append(
+            {
+                "title": "Warranty And Change Risk",
+                "type": "clauses",
+                "items": ([f"Warranty or support commitment: {warranty}"] if warranty else [])
+                + ([f"Cancellation or rescheduling term: {item}" for item in cancellation_terms] if cancellation_terms else []),
             }
         )
     sections.append(

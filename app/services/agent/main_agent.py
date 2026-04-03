@@ -14,7 +14,7 @@ from app.services.agent.validator import validate_action
 from app.services.agent.memory import update_goal_tracking
 
 
-MAX_STEPS = 4
+MAX_STEPS = 6
 INTERNAL_TOOLS = {"inspect_customer_context", "inspect_business_context", "inspect_memory_context"}
 
 
@@ -141,7 +141,7 @@ def _run_agent_sync(user_message: str, user: Dict[str, Any], state: Dict[str, An
             "reflection_failures": run_summary.get("failures", 0),
             "planner_provider": str(decisions[-1].metadata.get("provider") if decisions else ""),
             "planner_model": str(decisions[-1].metadata.get("model") if decisions else ""),
-            "second_pass_used": False,
+            "second_pass_used": any(bool(decision.metadata.get("second_pass_used")) for decision in decisions),
         },
         reflections=reflections,
     )

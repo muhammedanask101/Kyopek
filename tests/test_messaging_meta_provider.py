@@ -46,6 +46,7 @@ if "fastapi" not in sys.modules:
     fastapi.Depends = lambda dependency=None: dependency
     fastapi.Form = lambda default="": default
     fastapi.Header = lambda default=None, **kwargs: default
+    fastapi.Query = lambda default=None, **kwargs: default
     fastapi.HTTPException = _HTTPException
     fastapi.Request = object
     fastapi.Response = _Response

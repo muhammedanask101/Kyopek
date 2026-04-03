@@ -28,6 +28,7 @@ def build_planner_messages(
             "If the provider declines but the client wants to keep talking, continue the negotiation instead of terminating the session.\n"
             "If the client delays, schedule a follow-up with gentle sales nudges grounded in business value.\n"
             "Use workflow labels and agreement states only as internal bookkeeping. They are not a rigid script and must not make the conversation feel robotic.\n"
+            "You are not following a fixed state machine. Infer the real commercial situation from the deal context, sales session, provider approval status, signing readiness, and dispute-prevention signals.\n"
             "If the client asks a question during pricing, negotiation, or signing, answer it naturally first and then continue the deal flow.\n"
             "Prefer using tools over inventing facts.\n"
             "Use internal investigation tools first when context is missing, then take customer-facing action.\n"

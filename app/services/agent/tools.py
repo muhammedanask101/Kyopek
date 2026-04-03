@@ -26,6 +26,7 @@ from app.services.contract_runtime import (
 from app.services.change_orders import create_change_order
 from app.services.agent.learning import get_tool_policy_stats, record_event, record_tool_outcome, update_learning_profile
 from app.services.agent.commercial_intelligence import interpret_negotiation_with_llm, select_offer_with_llm
+from app.services.agent.deal_state import infer_deal_snapshot
 from app.services.agent.responder import compose_contextual_message
 from app.services.agent.session import append_session_note
 from app.services.agent.types import ToolObservation
@@ -61,7 +62,7 @@ def available_tools(user_role: str) -> List[Dict[str, Any]]:
 
 def rank_tools(*, user: Dict[str, Any], state: Dict[str, Any], analysis: Dict[str, Any], strategy: Dict[str, Any], learning_profile: Dict[str, Any], scratchpad: Optional[List[ToolObservation]] = None) -> List[Dict[str, Any]]:
     role = user.get("role", "customer")
-    phase = analysis.get("phase", (state.get("workflow") or {}).get("stage", "discovery"))
+    snapshot = dict(analysis.get("deal_snapshot") or infer_deal_snapshot(state))
     recent_failures = {row.tool for row in (scratchpad or []) if not row.ok}
     global_tool_stats = get_tool_policy_stats(user.get("business_id", DEFAULT_BUSINESS_ID))
     ranked: List[Dict[str, Any]] = []
@@ -77,24 +78,30 @@ def rank_tools(*, user: Dict[str, Any], state: Dict[str, Any], analysis: Dict[st
         attempts = float(stats.get("attempts", 0))
         if attempts:
             score += (float(stats.get("successes", 0.0)) / attempts) * 0.08
-        if phase == "discovery" and name in {"inspect_customer_context", "inspect_business_context", "create_agreement_draft"}:
+        if not snapshot.get("has_active_deal") and name in {"inspect_customer_context", "inspect_business_context", "create_agreement_draft"}:
             score += 0.26
-        if phase == "draft_created" and name == "send_to_contractor_for_approval":
+        if snapshot.get("has_active_deal") and not snapshot.get("provider_approved") and name == "send_to_contractor_for_approval":
             score += 0.35
-        if phase == "pending_contractor" and name == "contractor_approve":
+        if snapshot.get("provider_consultation_pending") and name == "contractor_approve":
             score += 0.36
-        if phase == "contractor_approved" and name in {"record_negotiation_event", "update_agreement_terms"}:
+        if snapshot.get("provider_approved") and snapshot.get("clarity_pending_count") and name in {"record_negotiation_event", "update_agreement_terms"}:
             score += 0.24
-        if phase == "negotiation" and name in {"record_negotiation_event", "update_agreement_terms"}:
+        if snapshot.get("negotiation_active") and name in {"record_negotiation_event", "update_agreement_terms"}:
             score += 0.32
-        if phase == "agreed" and name == "confirm_agreement":
+        if snapshot.get("can_prepare_contract") and name == "confirm_agreement":
             score += 0.34
-        if phase == "confirmation_pending" and name == "finalize_contract":
+        if snapshot.get("signing_in_flight") and name == "finalize_contract":
             score += 0.34
-        if phase in {"signed", "post_agreement"} and name == "create_change_order":
+        if snapshot.get("signed") and name == "create_change_order":
             score += 0.32
-        if phase in {"pending_contractor", "negotiation", "agreed", "confirmation_pending"} and name == "schedule_followup":
+        if snapshot.get("can_follow_up") and name == "schedule_followup":
             score += 0.2
+        if analysis.get("asks_question") and name in {"inspect_business_context", "inspect_memory_context"}:
+            score += 0.12
+        if analysis.get("counter_offer") and name in {"record_negotiation_event", "update_agreement_terms"}:
+            score += 0.16
+        if analysis.get("asks_terms_clarification") and name == "record_negotiation_event":
+            score += 0.14
         ranked.append({"name": name, "description": meta["description"], "internal": meta["internal"], "score": round(score, 4)})
     ranked.sort(key=lambda item: item["score"], reverse=True)
     return ranked
@@ -610,8 +617,9 @@ def _tool_confirm_agreement(args: Dict[str, Any], state: Dict[str, Any], user: D
     agreement = get_agreement(agreement_id, business_id=business_id)
     if not agreement:
         return ToolObservation(tool="confirm_agreement", ok=False, message="", error="Agreement not found.")
-    allowed_states = {"contractor_approved", "negotiation", "agreed", "confirmation_pending"}
-    if str(agreement.get("state") or "") not in allowed_states:
+    state_snapshot = infer_deal_snapshot(state)
+    provider_approved = bool(((state.get("sales_session") or {}).get("active_offer") or {}).get("provider_approved")) or str(agreement.get("state") or "") in {"contractor_approved", "negotiation", "agreed", "confirmation_pending", "signed"}
+    if str(agreement.get("state") or "") in {"expired", "discovery", "draft_created", "pending_contractor"} and not provider_approved:
         return ToolObservation(tool="confirm_agreement", ok=False, message="", error="Agreement is not allowed to move into confirmation yet.")
     version = get_current_version(agreement_id) or {}
     contract_context = refresh_contract_context(
@@ -654,7 +662,7 @@ def _tool_confirm_agreement(args: Dict[str, Any], state: Dict[str, Any], user: D
                 "agreement_context": {"phase": current_state, "updated_at": utc_now().isoformat(), "state": current_state, "contract_context": contract_context},
                 "sales_session": {
                     "contract_review": _contract_review_snapshot(contract_context),
-                    "current_focus": "negotiate",
+                    "current_focus": "clarify" if state_snapshot.get("clarity_pending_count") else "negotiate",
                     "status": "active",
                 },
             },

@@ -46,6 +46,7 @@ if "fastapi" not in sys.modules:
     fastapi.Depends = lambda dependency=None: dependency
     fastapi.Form = lambda default="": default
     fastapi.Header = lambda default=None, **kwargs: default
+    fastapi.Query = lambda default=None, **kwargs: default
     fastapi.status = types.SimpleNamespace(HTTP_400_BAD_REQUEST=400, HTTP_404_NOT_FOUND=404)
     sys.modules["fastapi"] = fastapi
 
@@ -487,6 +488,32 @@ class WorkflowAgreementTests(unittest.TestCase):
     def test_deterministic_fallback_uses_followup_tool(self) -> None:
         decision = decide_action_without_llm("followup", {"stage": "confirmation_pending"}, "later", state={"last_agreement_id": "agr_1"}, analysis={"phase": "followup"})
         self.assertEqual(decision.action, "schedule_followup")
+
+    def test_deterministic_draft_extracts_extended_contract_terms(self) -> None:
+        decision = deterministic_phase_action(
+            "discovery",
+            "Need wall painting for Rs 12000 in 3 days. 50% advance. Client provides site access. Exclude ceiling work. 7 day warranty.",
+            {"workflow": {}, "agreement_context": {}, "sales_session": {}, "phone": "whatsapp:+911111111111"},
+            {
+                "asks_pricing": True,
+                "counter_offer": False,
+                "buying_signal": True,
+                "probable_followup": False,
+                "probable_yes": False,
+                "provider_message": False,
+                "transactional_intent": True,
+                "phase": "discovery",
+            },
+            user={"phone": "whatsapp:+911111111111", "role": "customer"},
+        )
+        self.assertEqual(decision.action, "create_agreement_draft")
+        terms = decision.arguments["terms"]
+        self.assertEqual(terms["price"], 12000.0)
+        self.assertEqual(terms["timeline"], "3 days")
+        self.assertTrue(terms["payment_terms"])
+        self.assertTrue(terms["client_responsibilities"])
+        self.assertTrue(terms["exclusions"])
+        self.assertTrue(terms["warranty"])
 
     def test_default_offer_matching_prefers_relevant_offer(self) -> None:
         import app.services.agent.tools as tools_mod

@@ -134,6 +134,8 @@ def infer_focus(session: Dict[str, Any]) -> str:
         return "signed"
     if normalized["signing"].get("contract_sent_at"):
         return "signing"
+    if normalized["contract_review"].get("pending_items"):
+        return "clarify"
     if normalized["provider_consultation"].get("status") == "awaiting" or normalized["negotiation"].get("awaiting_party") == "provider":
         return "consult_provider"
     if normalized["active_offer"].get("provider_approved") and normalized["active_offer"].get("presented_to_client"):

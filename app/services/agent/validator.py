@@ -12,6 +12,16 @@ class AgreementTermsPayload(BaseModel):
     milestones: List[Dict[str, Any]] = Field(default_factory=list)
     materials: List[str] = Field(default_factory=list)
     conditions: List[str] = Field(default_factory=list)
+    deliverables: List[str] = Field(default_factory=list)
+    exclusions: List[str] = Field(default_factory=list)
+    client_responsibilities: List[str] = Field(default_factory=list)
+    provider_responsibilities: List[str] = Field(default_factory=list)
+    assumptions: List[str] = Field(default_factory=list)
+    payment_terms: List[str] = Field(default_factory=list)
+    cancellation_terms: List[str] = Field(default_factory=list)
+    warranty: str = Field(default="")
+    availability_window: str = Field(default="")
+    validity_window: str = Field(default="")
 
 
 class AgreementDraftPayload(BaseModel):
