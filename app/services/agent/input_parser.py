@@ -1,35 +1,35 @@
 from __future__ import annotations
 
-import re
 from typing import Any, Dict
+
+from app.services.agent.message_intelligence import (
+    detect_message_features,
+    extract_budget_signal,
+    extract_timeline_phrase,
+    normalize_text_artifacts,
+)
 
 
 def parse_user_input(message: str) -> Dict[str, Any]:
-    raw = str(message or "").strip()
-    lowered = raw.lower()
+    normalized = normalize_text_artifacts(message)
+    features = detect_message_features(normalized)
     intent = "general"
-    if any(phrase in lowered for phrase in {"later", "will confirm", "tomorrow", "not now"}):
+    if features["delay_signal"]:
         intent = "followup"
-    elif any(phrase in lowered for phrase in {"agree", "yes", "confirm", "approved", "looks good"}):
+    elif features["yes_signal"] or features["signature_signal"]:
         intent = "agreement_confirmation"
-    elif any(phrase in lowered for phrase in {"budget", "price", "timeline", "scope", "change", "can you do"}):
+    elif features["pricing_signal"] or features["change_signal"] or features["clarification_signal"] or features["objection_signal"]:
         intent = "negotiation"
     return {
         "intent": intent,
         "terms_detected": {
-            "price": _extract_price(raw),
-            "timeline": _extract_timeline(raw),
+            "price": extract_budget_signal(normalized),
+            "timeline": extract_timeline_phrase(normalized),
+        },
+        "signals": {
+            "question": features["question_signal"],
+            "pricing": features["pricing_signal"],
+            "change": features["change_signal"],
+            "clarification": features["clarification_signal"],
         },
     }
-
-
-def _extract_price(message: str) -> float | None:
-    match = re.search(r"(?:rs|inr|₹)\s*([0-9]+(?:\.[0-9]+)?)", message.lower())
-    if not match:
-        return None
-    return float(match.group(1))
-
-
-def _extract_timeline(message: str) -> str:
-    match = re.search(r"\b(\d+\s+(?:day|days|week|weeks|month|months))\b", message.lower())
-    return match.group(1) if match else ""

@@ -2390,3 +2390,563 @@ That is a strong architectural choice.
 This is a serious and well-composed repository with a better architecture than many "AI agent" projects. Its biggest strength is disciplined scope control. Its biggest current gap is not raw features, but evidence: stronger evaluation, clearer failure characterization, and more measured proof that the agent is making the right decisions across messy real-world conversations.
 
 If improved carefully, this can become a very credible applied-agent system. Right now, it already looks useful and thoughtfully engineered, but it is closer to a high-quality LLM-assisted workflow operator than to a deeply intelligent autonomous business agent.
+
+---
+
+## 42. Comparison Addendum: Original Guide State vs Current Repository State
+
+This section is intentionally appended so the original guide remains readable as a point-in-time study document.
+
+Use this appendix as a comparison layer:
+
+- the main body above describes the earlier studied state
+- this appendix describes the current state after the later autonomy, dispute-prevention, and cleanup refactors
+- each numbered item below maps back to the original numbered section where possible
+
+### 1. What This System Is: then vs now
+
+Original guide state:
+
+- a multi-tenant WhatsApp conversational sales and contract execution platform
+- an LLM-guided commercial operator on top of deterministic infrastructure
+
+Current state now:
+
+- still that, but more explicitly a dispute-preventive autonomous deal-conversion agent
+- less of a bounded workflow bot in feel, even though it still keeps deterministic mutation rails
+- stronger emphasis on selling, objection handling, negotiation capture, and closing without forcing a rigid phase order
+
+### 2. Quick System Summary
+
+Original guide state:
+
+- strong transactional architecture
+- practical workflow-heavy commercial assistant
+
+Current state now:
+
+- same architectural spine remains
+- the agent side is less phase-routed and more deal-state-routed
+- semantic commercial understanding is richer, especially around pricing, exclusions, responsibilities, payment terms, warranty, and other dispute drivers
+- the system is cleaner internally because message understanding is less duplicated across modules
+
+### 3. The Big Picture
+
+Original guide state:
+
+- webhook -> multimodal -> controller -> agent -> tools -> DB -> messaging
+
+Current state now:
+
+- same runtime path still holds
+- the biggest internal difference is that the agent reasoning path now relies on shared message intelligence and inferred deal state rather than scattered heuristics
+- planning and tool execution still sit on top of deterministic DB-backed mutation
+
+### 4. Repository Topology
+
+Original guide state:
+
+- key files included `controller.py`, `main_agent.py`, `planner.py`, `policy.py`, `tools.py`
+
+Current state now:
+
+- those files are still central
+- a new central file now matters: `app/services/agent/message_intelligence.py`
+- this new module is the main shared semantic/commercial parsing layer and should now be studied alongside `policy.py`, `planner.py`, and `tools.py`
+
+### 5. Runtime Bootstrap
+
+Original guide state:
+
+- startup, routers, scheduler, auth seed, and health were already in place
+
+Current state now:
+
+- no architectural change of note here
+- the meaningful changes are deeper in the agent and contract layers, not in app bootstrap
+
+### 6. Configuration Model
+
+Original guide state:
+
+- settings file was the source of truth
+
+Current state now:
+
+- still true
+- no major config-surface change was required for the refactor itself
+
+### 7. Data Layer and MongoDB Design
+
+Original guide state:
+
+- already had strong collections for deals, versions, negotiation events, state, traces, automation, evidence, and signatures
+
+Current state now:
+
+- same collections remain the truth source
+- the later refactor improved how richer commercial terms flow through those collections
+- the data model is now used more consistently for explicit exclusions, responsibilities, payment terms, warranty, availability, and validity windows
+
+### 8. API and Route Surface
+
+Original guide state:
+
+- broad route coverage for auth, dashboard, webhook, contracts, subscriptions, onboarding
+
+Current state now:
+
+- route surface is materially unchanged
+- the improvement is that the same routes now sit on top of a cleaner internal agent understanding layer
+
+### 9. End-to-End WhatsApp Message Flow
+
+Original guide state:
+
+- route normalization, dedupe, tenant resolution, multimodal, controller, agent, reply
+
+Current state now:
+
+- still accurate
+- the main difference is downstream: the controller still orchestrates the turn, but the agent now reaches decisions using stronger shared message intelligence and freer deal-state reasoning
+
+### 10. Agent Runtime Architecture
+
+Original guide state:
+
+- planner, policy, tools, responder, memory, learning, reflection
+- bounded autonomy with a capped loop
+
+Current state now:
+
+- still bounded, but less rigid
+- `MAX_STEPS` was already raised earlier from 4 to 6 and remains part of the current state
+- the biggest change is that message semantics and contract-term extraction are no longer duplicated across policy/planner/tools
+- a new shared module now feeds all of them, reducing drift and contradictory parsing
+
+### 11. Agent Controller
+
+Original guide state:
+
+- strong orchestration and persistence layer
+
+Current state now:
+
+- controller remains the same architectural orchestrator
+- its role is even clearer now because the agent internals beneath it are more cleanly separated into:
+  reasoning and interpretation
+  planning and guardrails
+  deterministic mutation
+
+### 12. Message Understanding and Strategy
+
+Original guide state:
+
+- message analysis was richer than a plain intent classifier
+- but still meaningfully heuristic and signal-driven
+
+Current state now:
+
+- this is one of the biggest changes in the whole repository
+- intent analysis was substantially refactored
+- `app/services/agent/policy.py` now builds on `app/services/agent/message_intelligence.py` instead of owning most of the parsing itself
+- analysis now includes:
+  shared message features
+  extracted contract terms
+  structured change requests
+  inferred deal snapshot context
+- signals still exist, but they are demoted into part of a broader semantic/commercial interpretation layer rather than acting as the whole brain
+
+### 13. Planner Design
+
+Original guide state:
+
+- planner combined routing, shortcuts, guardrails, and some duplicated extraction logic
+
+Current state now:
+
+- planner was significantly cleaned
+- dead helper logic and older fallback mapping paths were removed
+- planner now consumes shared extracted terms and structured changes instead of re-parsing the same message repeatedly
+- routing is still guarded, but the file is more coherent and less cluttered with old extraction utilities
+- the planner is still not a totally unrestricted agent, but it is much less obviously state-machine-shaped than before
+
+### 14. Tool Layer
+
+Original guide state:
+
+- tools were the deterministic mutation heart of the product
+
+Current state now:
+
+- still true
+- tools are now better aligned with the richer contract model because negotiation normalization and term merging use the shared intelligence layer
+- provider/client negotiation updates can now preserve more explicit commercial structure instead of mainly touching scope, price, and timeline
+
+### 15. Memory and State Design
+
+Original guide state:
+
+- conversation state, sales session, chat history, semantic memory, learning profile
+
+Current state now:
+
+- same overall model remains
+- the important practical shift is that inferred deal state now matters more than explicit workflow stage when making decisions
+- session and state still matter, but the agent is less beholden to a single linear stage field
+
+### 16. Agreement Lifecycle
+
+Original guide state:
+
+- strong agreement creation, versioning, negotiation event persistence, provider queue
+
+Current state now:
+
+- lifecycle remains intact
+- no regression toward a primitive freeform agent was introduced
+- richer commercial terms now move through agreement versions more consistently
+- negotiation events can carry more dispute-preventive structure
+
+### 17. Contract Runtime and Dispute Prevention
+
+Original guide state:
+
+- contract context, readiness, ambiguity prevention, assumption detection, progression risk
+
+Current state now:
+
+- still one of the strongest areas of the system
+- richer agreement fields now feed contract context more meaningfully
+- dispute prevention is better supported because more hidden assumptions are first-class terms instead of only living in freeform text
+- readiness and progression control remain in place, which preserves the dispute-prevention vision even while the selling side becomes freer
+
+### 18. Public Contract and Signature Flow
+
+Original guide state:
+
+- tokenized public contract view and digital signature capture
+
+Current state now:
+
+- unchanged in architecture
+- still correctly tied to readiness and agreement state
+
+### 19. Change Orders
+
+Original guide state:
+
+- post-sign changes become formal change orders
+
+Current state now:
+
+- same capability remains
+- validation is now cleaner because `create_change_order` is explicitly validated in the agent validator
+
+### 20. Messaging Layer
+
+Original guide state:
+
+- provider abstraction, Meta implementation, dispatch safety
+
+Current state now:
+
+- same operational structure remains
+- no major messaging architecture shift
+
+### 21. Multimodal Intake
+
+Original guide state:
+
+- multimodal analysis normalized inbound evidence
+
+Current state now:
+
+- still relevant and unchanged at the core architecture level
+- the main intelligence refactor happened in text/commercial reasoning, not multimodal ingestion
+
+### 22. Requirements Intelligence and Provider Brief
+
+Original guide state:
+
+- provider brief and client intelligence already supported handoff quality
+
+Current state now:
+
+- still important
+- stronger extracted commercial structure makes this layer potentially more useful because negotiations and contract terms are cleaner upstream
+
+### 23. Workspace / Operator Surface
+
+Original guide state:
+
+- workspace supported inbox, provider decisions, manual override, client context
+
+Current state now:
+
+- same operator control model remains
+- no major UI architecture rewrite was needed
+- the backend data feeding the operator surface is now somewhat cleaner and more explicit
+
+### 24. Automation Engine
+
+Original guide state:
+
+- follow-up automation and reminder logic existed already
+
+Current state now:
+
+- same engine remains
+- the agent’s freer behavior does not remove automation; it now sits behind a more autonomous front-end conversation layer
+
+### 25. Auth, Roles, and Tenant Boundaries
+
+Original guide state:
+
+- strong multi-tenant and role boundary discipline
+
+Current state now:
+
+- unchanged in principle
+- still a strong part of the architecture
+
+### 26. Dashboard Frontend Architecture
+
+Original guide state:
+
+- dashboard already exposed live backend truth
+
+Current state now:
+
+- same overall state
+- no major frontend redesign was part of this refactor
+
+### 27. Frontend Route Map
+
+Original guide state:
+
+- public and authenticated pages were already mapped well
+
+Current state now:
+
+- route map remains materially accurate
+
+### 28. Dashboard-to-Backend Interaction Map
+
+Original guide state:
+
+- dashboard interacted with the same backend state the agent used
+
+Current state now:
+
+- still true
+- this remains one of the strong architectural decisions of the repository
+
+### 29. Analytics and Intelligence
+
+Original guide state:
+
+- analytics, customer profiling, insights, and strategy helpers existed
+
+Current state now:
+
+- still present
+- the main gap noted earlier still remains: stronger evaluation and live replay analysis are still needed to prove commercial correctness
+
+### 30. Security, Reliability, and Safety Rails
+
+Original guide state:
+
+- inbound, outbound, auth, agent, and infrastructure safety rails were already in place
+
+Current state now:
+
+- still true
+- the autonomy refactor did not remove those rails
+- the system is still designed around bounded freedom on top of deterministic constraints, not unrestricted creativity
+
+### 31. Testing Strategy
+
+Original guide state:
+
+- tests covered simulation, messaging, API flow, and important agreement behavior
+
+Current state now:
+
+- tests are stronger than the guide originally described
+- later work already fixed the earlier cross-test FastAPI stub issue
+- additional regression coverage now explicitly checks richer freeform term extraction and richer provider counteroffer updates
+- full `unittest discover -s tests -q` passes in the current repository state
+
+### 32. Active Path vs Legacy/Peripheral Code
+
+Original guide state:
+
+- some naming drift and peripheral code existed
+
+Current state now:
+
+- some dead or redundant internal logic has been removed from the core agent path
+- most notably:
+  old duplicated parsing/extraction logic was collapsed
+  older planner compatibility baggage was reduced
+- there is still some older/peripheral code in the repository, but the central path is cleaner than before
+
+### 33. End-to-End Study Path
+
+Original guide state:
+
+- study order was architecture -> agent -> contracts -> operations -> frontend -> tests
+
+Current state now:
+
+- that study order still works
+- but the current recommended agent-study order should explicitly include:
+  `message_intelligence.py`
+  `deal_state.py`
+  `policy.py`
+  `planner.py`
+  `tools.py`
+
+### 34. File-by-File Guide: Backend
+
+Original guide state:
+
+- backend file descriptions were broadly accurate
+
+Current state now:
+
+- most backend descriptions still hold
+- the files whose practical importance increased most are:
+  `app/services/contract_runtime.py`
+  `app/services/dispute_prevention.py`
+  `app/services/agreement.py`
+- not because their architecture changed radically, but because the richer terms model now matters more across the stack
+
+### 35. File-by-File Guide: Agent Folder
+
+Original guide state:
+
+- `controller.py`, `main_agent.py`, `planner.py`, `policy.py`, `tools.py`, and memory-related files were the core
+
+Current state now:
+
+- add `app/services/agent/message_intelligence.py` to the list of core files
+- current practical guide to the agent folder:
+  `controller.py`: turn orchestration
+  `main_agent.py`: bounded loop
+  `deal_state.py`: inferred commercial state
+  `message_intelligence.py`: shared semantic/commercial parsing
+  `policy.py`: analysis and strategy generation
+  `planner.py`: next action selection and guardrails
+  `tools.py`: deterministic business mutation
+  `responder.py`: user-facing message generation
+- `input_parser.py` now uses the shared intelligence layer instead of maintaining its own isolated mini-parser
+
+### 36. File-by-File Guide: Frontend
+
+Original guide state:
+
+- accurate route and component map
+
+Current state now:
+
+- still accurate enough for study
+- no major frontend-system reframe was part of this refactor
+
+### 37. Important Engineering Patterns
+
+Original guide state:
+
+- LLM-led, DB-backed, state-patched turns
+- dual memory model
+- immutable contract history
+- dashboard is not a separate truth source
+
+Current state now:
+
+- all of those patterns still hold
+- add one more important current pattern:
+  shared semantic interpretation feeding multiple deterministic layers
+- that means the system is now less prone to policy/planner/tool disagreement about the meaning of the same message
+
+### 38. Questions You Should Be Able To Answer After Studying
+
+Original guide state:
+
+- focused on message normalization, business resolution, planner behavior, contract readiness, and operations
+
+Current state now:
+
+- add these study questions:
+  how does `message_intelligence.py` reduce duplicated parsing across the agent stack?
+  how does inferred deal state override or soften rigid workflow staging?
+  which richer contract terms now move through negotiation, readiness, and contract rendering?
+  where does the system still remain heuristic, and where has it become more structurally semantic?
+
+### 39. Final System Assessment
+
+Original guide state:
+
+- serious, thoughtful repository
+- closer to a disciplined workflow operator than a deeply autonomous business agent
+
+Current state now:
+
+- still serious and thoughtfully engineered
+- now more autonomous and better aligned with the “free autonomous agent who can sell and close deals” vision
+- still not honestly provable as literal 10/10 alignment from static code inspection alone
+- architectural alignment improved
+- demonstrated alignment improved
+- the remaining gap is empirical evidence, not just missing code
+
+### 40. Suggested Personal Study Schedule
+
+Original guide state:
+
+- six-pass study plan
+
+Current state now:
+
+- still useful
+- recommended update to Pass 2:
+  read `deal_state.py` and `message_intelligence.py` before or alongside `policy.py` and `planner.py`
+
+### 41. Additional Review, Gaps, and Forward-Looking Notes
+
+Original guide state:
+
+- the guide honestly called out limitations in intelligence, evaluation, and brittleness
+
+Current state now:
+
+- some of those criticisms have now been partially addressed:
+  intent analysis is less brittle
+  extraction is less duplicated
+  second-pass review already exists on sensitive actions
+  richer contract structure exists
+- some of those criticisms still remain valid:
+  there is still no serious replay/eval harness
+  production evidence is still needed
+  multilingual and adversarial robustness still need stronger proof
+
+### Net Comparison Summary
+
+The simplest comparison is:
+
+- then: a strong workflow-shaped commercial execution system with meaningful but heuristic-heavy agent behavior
+- now: a cleaner, more autonomous, more semantically integrated commercial agent that still preserves deterministic dispute-prevention rails
+
+The biggest current improvements over the earlier guide state are:
+
+- shared commercial message intelligence instead of duplicated parsing
+- stronger deal-state-based autonomy
+- richer extracted contract structure
+- cleaner planner and tool integration
+- explicit validation and better regression coverage for newer capabilities
+
+The biggest things still not solved purely by refactoring are:
+
+- proving real-world sales performance
+- proving dispute-prevention effectiveness on messy live transcripts
+- building a replay/evaluation harness that measures decision quality, not just code correctness

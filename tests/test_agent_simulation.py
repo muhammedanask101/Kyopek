@@ -551,7 +551,7 @@ class WorkflowAgreementTests(unittest.TestCase):
             "record_negotiation_event",
             {
                 "agreement_id": agreement_id,
-                "message": "We can do this for Rs 15000 in 4 days with 50% advance.",
+                "message": "We can do this for Rs 15000 in 4 days with 50% advance. Exclude ceiling repairs. Client provides site access. 7 day warranty.",
                 "structured_changes": {},
                 "sender": "vendor",
             },
@@ -563,6 +563,10 @@ class WorkflowAgreementTests(unittest.TestCase):
         latest_version = self.collections["agreement_versions"].docs[-1]
         self.assertEqual(float(latest_version["terms"]["price"]), 15000.0)
         self.assertEqual(latest_version["terms"]["timeline"], "4 days")
+        self.assertTrue(latest_version["terms"]["payment_terms"])
+        self.assertTrue(latest_version["terms"]["exclusions"])
+        self.assertTrue(latest_version["terms"]["client_responsibilities"])
+        self.assertTrue(latest_version["terms"]["warranty"])
 
     def test_llm_offer_selection_is_used_when_available(self) -> None:
         import app.services.agent.commercial_intelligence as commercial_mod

@@ -42,6 +42,13 @@ class NegotiationEventPayload(BaseModel):
     sender: str = Field(default="")
 
 
+class ChangeOrderPayload(BaseModel):
+    agreement_id: str = Field(default="")
+    message: str = Field(default="")
+    structured_changes: Dict[str, Any] = Field(default_factory=dict)
+    sender: str = Field(default="")
+
+
 def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
     if not action:
         return False, "Missing action"
@@ -93,5 +100,12 @@ def validate_action(action: str, args: Dict[str, Any]) -> Tuple[bool, str]:
     if action == "schedule_followup":
         if not str(args.get("agreement_id") or "").strip():
             return False, "schedule_followup.agreement_id is required"
+        return True, ""
+    if action == "create_change_order":
+        payload = ChangeOrderPayload(**args)
+        if not payload.agreement_id or not payload.message:
+            return False, "create_change_order requires agreement_id and message"
+        if payload.sender and payload.sender not in {"client", "contractor", "service_provider", "vendor", "agent"}:
+            return False, "create_change_order.sender is invalid"
         return True, ""
     return False, f"Unknown action: {action}"

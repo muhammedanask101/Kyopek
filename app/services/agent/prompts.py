@@ -2,6 +2,8 @@ import json
 from datetime import datetime
 from typing import Any, Dict, List
 
+from app.services.agent.deal_state import permission_summary
+
 
 def build_planner_messages(
     *,
@@ -67,6 +69,7 @@ def build_planner_messages(
                 },
                 "strategy": strategy,
                 "analysis": analysis,
+                "deal_permissions": permission_summary(dict(analysis.get("deal_snapshot") or {})),
                 "memory": memory,
                 "available_tools": tools,
                 "tool_shortlist": [tool["name"] for tool in tools[:8]],

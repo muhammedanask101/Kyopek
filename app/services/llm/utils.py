@@ -4,6 +4,17 @@ import json
 import re
 from typing import Any, Dict, Optional
 
+_DISPLAY_REPLACEMENTS = {
+    "Ã¢â€šÂ¹": "₹",
+    "â‚¹": "₹",
+    "â€™": "'",
+    "â€œ": '"',
+    "â€": '"',
+    "â€“": "-",
+    "â€”": "-",
+    "Â ": " ",
+}
+
 
 def extract_first_json_object(text: str) -> Optional[str]:
     start = text.find("{")
@@ -88,7 +99,9 @@ def safe_user_facing_text(value: Any) -> str:
         return "Please tell me a bit more so I can help properly."
     if any(marker in text for marker in ['"thought"', '"action"', '"arguments"', '"confidence"']):
         return "Please tell me a bit more so I can help properly."
-    return text.replace("\n", " ").strip()[:1500]
+    for source, target in _DISPLAY_REPLACEMENTS.items():
+        text = text.replace(source, target)
+    return re.sub(r"\s+", " ", text.replace("\n", " ")).strip()[:1500]
 
 
 def detect_language_style(message: str) -> str:

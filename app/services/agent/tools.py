@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import re
 from datetime import timedelta
 from typing import Any, Callable, Dict, List, Optional
 
@@ -27,6 +26,17 @@ from app.services.change_orders import create_change_order
 from app.services.agent.learning import get_tool_policy_stats, record_event, record_tool_outcome, update_learning_profile
 from app.services.agent.commercial_intelligence import interpret_negotiation_with_llm, select_offer_with_llm
 from app.services.agent.deal_state import infer_deal_snapshot
+from app.services.agent.message_intelligence import (
+    content_tokens,
+    extract_budget_signal,
+    extract_change_request,
+    extract_money_amount,
+    extract_scope_signal,
+    extract_timeline_phrase,
+    merge_term_updates,
+    normalize_text_artifacts,
+    summarize_term_changes,
+)
 from app.services.agent.responder import compose_contextual_message
 from app.services.agent.session import append_session_note
 from app.services.agent.types import ToolObservation
@@ -1162,7 +1172,7 @@ def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state:
         str((args.get("terms") or {}).get("timeline") or ""),
     ]
     query = " ".join(part for part in query_parts if part).strip()
-    budget = _extract_money_amount(query)
+    budget = extract_budget_signal(query)
     desired_timeline = _extract_timeline_phrase(query)
     query_tokens = _content_tokens(query)
 
@@ -1209,8 +1219,18 @@ def _merge_terms_with_offer(terms: Dict[str, Any], offer: Dict[str, Any]) -> Dic
     merged.setdefault("price", float(offer.get("price") or 0.0))
     merged.setdefault("timeline", str(offer.get("timeline") or ""))
     merged.setdefault("conditions", list(offer.get("conditions") or []))
-    merged.setdefault("milestones", [])
-    merged.setdefault("materials", [])
+    merged.setdefault("milestones", list(offer.get("milestones") or []))
+    merged.setdefault("materials", list(offer.get("materials") or []))
+    merged.setdefault("deliverables", list(offer.get("deliverables") or []))
+    merged.setdefault("exclusions", list(offer.get("exclusions") or []))
+    merged.setdefault("client_responsibilities", list(offer.get("client_responsibilities") or []))
+    merged.setdefault("provider_responsibilities", list(offer.get("provider_responsibilities") or []))
+    merged.setdefault("assumptions", list(offer.get("assumptions") or []))
+    merged.setdefault("payment_terms", list(offer.get("payment_terms") or []))
+    merged.setdefault("cancellation_terms", list(offer.get("cancellation_terms") or []))
+    merged.setdefault("warranty", str(offer.get("warranty") or ""))
+    merged.setdefault("availability_window", str(offer.get("availability_window") or ""))
+    merged.setdefault("validity_window", str(offer.get("validity_window") or ""))
     return merged
 
 
@@ -1232,24 +1252,25 @@ def _normalize_structured_changes(
         sales_session=sales_session,
         memory=memory,
     )
-    normalized = dict(changes or {})
+    normalized = dict(extract_change_request(message, existing=current_terms))
+    normalized.update(dict(changes or {}))
     if llm_interpretation:
         normalized.update({key: value for key, value in llm_interpretation.items() if key not in {"decision", "confidence"} and value not in ("", None, [])})
-    amount = _extract_money_amount(str(normalized.get("price") or "") or message)
-    timeline = str(normalized.get("timeline") or _extract_timeline_phrase(message) or "").strip()
-    scope = str(normalized.get("scope_of_work") or _extract_scope_signal(message) or "").strip()
-    if amount is not None:
+    amount = extract_money_amount(str(normalized.get("price") or "") or message)
+    timeline = str(normalized.get("timeline") or extract_timeline_phrase(message) or "").strip()
+    scope = str(normalized.get("scope_of_work") or extract_scope_signal(message) or "").strip()
+    if amount is not None and amount != current_terms.get("price"):
         normalized["price"] = amount
-    if timeline:
+    if timeline and timeline != str(current_terms.get("timeline") or "").strip():
         normalized["timeline"] = timeline
-    if scope:
+    if scope and scope != str(current_terms.get("scope_of_work") or "").strip():
         normalized["scope_of_work"] = scope
     if "conditions" in normalized and isinstance(normalized["conditions"], str):
         normalized["conditions"] = [line.strip() for line in str(normalized["conditions"]).splitlines() if line.strip()]
     if not normalized.get("conditions") and any(token in str(message or "").lower() for token in {"advance", "payment", "warranty", "materials", "visit", "revision"}):
-        normalized["conditions"] = [str(message or "").strip()]
-    normalized["notes"] = str(normalized.get("notes") or message or "").strip()
-    for key in ("price", "timeline", "scope_of_work"):
+        normalized["conditions"] = [normalize_text_artifacts(message)]
+    normalized["notes"] = normalize_text_artifacts(normalized.get("notes") or message or "")
+    for key in ("price", "timeline", "scope_of_work", "warranty", "availability_window", "validity_window"):
         if normalized.get(key) == current_terms.get(key):
             normalized.pop(key, None)
     if llm_interpretation.get("decision"):
@@ -1282,7 +1303,7 @@ def _classify_provider_decision(
     if str(llm_interpretation.get("decision") or "").strip().lower() in {"approve", "counter", "reject", "clarify"}:
         return str(llm_interpretation.get("decision") or "").strip().lower()
     lowered = str(message or "").lower()
-    revised_terms = _merge_term_updates(current_terms, changes)
+    revised_terms = merge_term_updates(current_terms, changes)
     has_revision = revised_terms != current_terms
     if any(token in lowered for token in {"reject", "decline", "can't", "cannot", "not possible", "unable"}):
         return "reject"
@@ -1294,71 +1315,30 @@ def _classify_provider_decision(
 
 
 def _merge_term_updates(current_terms: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Any]:
-    merged = dict(current_terms or {})
-    if changes.get("scope_of_work"):
-        merged["scope_of_work"] = str(changes.get("scope_of_work") or "").strip()
-    if changes.get("price") not in (None, ""):
-        merged["price"] = float(changes.get("price") or 0.0)
-    if changes.get("timeline"):
-        merged["timeline"] = str(changes.get("timeline") or "").strip()
-    if changes.get("conditions"):
-        merged["conditions"] = [str(item).strip() for item in list(changes.get("conditions") or []) if str(item).strip()]
+    merged = merge_term_updates(current_terms, changes)
     merged.setdefault("milestones", list(current_terms.get("milestones") or []))
-    merged.setdefault("materials", list(current_terms.get("materials") or []))
     return merged
 
 
 def _format_change_summary(changes: Dict[str, Any]) -> str:
-    parts: List[str] = []
-    if changes.get("scope_of_work"):
-        parts.append(f"scope -> {changes['scope_of_work']}")
-    if changes.get("price") not in (None, ""):
-        parts.append(f"price -> Rs {float(changes['price']):.2f}")
-    if changes.get("timeline"):
-        parts.append(f"timeline -> {changes['timeline']}")
-    if changes.get("conditions"):
-        parts.append(f"conditions -> {', '.join(str(item) for item in list(changes.get('conditions') or []))}")
-    if changes.get("notes") and not parts:
-        parts.append(str(changes.get("notes") or ""))
-    return "; ".join(part for part in parts if part)
+    return summarize_term_changes(changes)
 
 
 def _content_tokens(text: str) -> set[str]:
     stop_words = {"the", "and", "for", "with", "that", "this", "from", "your", "need", "want", "quote", "price", "service"}
-    return {token for token in re.findall(r"[a-z0-9]+", str(text or "").lower()) if len(token) > 2 and token not in stop_words}
+    return content_tokens(text, stop_words=stop_words)
 
 
 def _extract_money_amount(text: str) -> float | None:
-    match = re.search(r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lakhs)?", str(text or "").lower())
-    if not match:
-        return None
-    amount = float(match.group(1).replace(",", ""))
-    suffix = str(match.group(2) or "").lower()
-    if suffix == "k":
-        amount *= 1000.0
-    elif suffix in {"lakh", "lakhs"}:
-        amount *= 100000.0
-    return amount
+    return extract_money_amount(text)
 
 
 def _extract_timeline_phrase(text: str) -> str:
-    lowered = str(text or "").lower()
-    match = re.search(r"(\d+\s*(?:to|-)?\s*\d*\s*(?:days|day|weeks|week|months|month))", lowered)
-    if match:
-        return match.group(1).strip()
-    for token in ("same day", "next day", "next week", "asap", "urgent"):
-        if token in lowered:
-            return token
-    return ""
+    return extract_timeline_phrase(text)
 
 
 def _extract_scope_signal(text: str) -> str:
-    raw = str(text or "").strip()
-    lowered = raw.lower()
-    for marker in ("need", "want", "include", "remove", "add", "instead", "for"):
-        if marker in lowered:
-            return raw[lowered.find(marker):][:220].strip(" .,:;-")
-    return raw[:220].strip(" .,:;-") if len(raw.split()) <= 24 and any(char.isalpha() for char in raw) else ""
+    return extract_scope_signal(text)
 
 
 def _apply_agreement_state(agreement_id: str, next_state: str, business_id: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

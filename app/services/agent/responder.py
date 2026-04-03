@@ -40,6 +40,9 @@ def compose_agent_reply(
             "counter_offer": analysis.get("counter_offer"),
             "probable_yes": analysis.get("probable_yes"),
             "delay_signal": analysis.get("delay_signal"),
+            "message_features": analysis.get("message_features", {}),
+            "deal_snapshot": analysis.get("deal_snapshot", {}),
+            "extracted_terms": analysis.get("extracted_terms", {}),
         },
         "business": {
             "name": business.get("name"),
