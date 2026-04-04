@@ -22,9 +22,13 @@ SENSITIVE_ACTIONS = {
 }
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_planner(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[agent.planner] {event} {normalized}".rstrip())
+    _safe_log_line(f"[agent.planner] {event} {normalized}".rstrip())
 
 
 def choose_next_action(
@@ -142,14 +146,14 @@ def route_by_phase(phase: str, message: str, state: Dict[str, Any], analysis: Di
     if agreement_id and permissions["confirm_agreement"] and analysis.get("probable_yes") and not signing.get("contract_sent_at"):
         return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="client_acceptance_route", confidence=0.9)
 
-    if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
-        return PlannerDecision(action="respond", message=_risk_clarification_message(progression_risk, contract_review), rationale="progression_risk_requires_clarification", confidence=0.83)
-
     if agreement_id and snapshot.get("clarity_pending_count") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
         return None
 
     if agreement_id and snapshot.get("clarity_pending_count") and not analysis.get("probable_yes") and not analysis.get("provider_message") and (analysis.get("asks_terms_clarification") or analysis.get("transactional_intent")):
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": structured_changes, "sender": "client", "raw_message": message}, rationale="capture_pre_signing_clarification", confidence=0.82)
+
+    if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
+        return PlannerDecision(action="respond", message=_risk_clarification_message(progression_risk, contract_review), rationale="progression_risk_requires_clarification", confidence=0.83)
 
     if agreement_id and analysis.get("counter_offer"):
         if snapshot.get("signed"):
@@ -194,14 +198,14 @@ def deterministic_phase_action(phase: str, message: str, state: Dict[str, Any], 
     if agreement_id and permissions["confirm_agreement"] and analysis.get("probable_yes") and not signing.get("contract_sent_at"):
         return PlannerDecision(action="confirm_agreement", arguments={"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": message}, rationale="client_accepts_offer", confidence=0.85)
 
-    if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
-        return PlannerDecision(action="respond", message=_risk_clarification_message(progression_risk, contract_review), rationale="risk_engine_blocks_progression", confidence=0.81)
-
     if agreement_id and snapshot.get("clarity_pending_count") and analysis.get("asks_question") and not analysis.get("transactional_intent"):
         return None
 
     if agreement_id and snapshot.get("clarity_pending_count") and not analysis.get("probable_yes") and (analysis.get("asks_terms_clarification") or analysis.get("transactional_intent")):
         return PlannerDecision(action="record_negotiation_event", arguments={"agreement_id": agreement_id, "message": message, "structured_changes": structured_changes, "sender": "client", "raw_message": message}, rationale="capture_contract_clarification", confidence=0.81)
+
+    if agreement_id and progression_risk.get("mode") == "ask" and not analysis.get("provider_message") and not analysis.get("asks_question"):
+        return PlannerDecision(action="respond", message=_risk_clarification_message(progression_risk, contract_review), rationale="risk_engine_blocks_progression", confidence=0.81)
 
     if agreement_id and analysis.get("counter_offer"):
         if snapshot.get("signed"):

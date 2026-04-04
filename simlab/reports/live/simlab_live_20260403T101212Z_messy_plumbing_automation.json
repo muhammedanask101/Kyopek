@@ -1,0 +1,559 @@
+{
+  "scenario": "messy_plumbing_automation",
+  "description": "Urgent plumbing job with provider noise, image and voice clarification, delayed client, automation follow-up, and final signature.",
+  "session_label": "simlab_live_20260403T101212Z_messy_plumbing_automation",
+  "passed": false,
+  "error": "plumbing case reaches confirmation pending\nTraceback (most recent call last):\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_runner.py\", line 334, in main\n    scenario.run(env)\n    ~~~~~~~~~~~~^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_scenarios.py\", line 82, in messy_plumbing_automation\n    env.wait_for(lambda: str((env.latest_agreement() or {}).get(\"state\") or \"\") == \"confirmation_pending\", \"plumbing case reaches confirmation pending\")\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_runner.py\", line 59, in wait_for\n    raise AssertionError(description)\nAssertionError: plumbing case reaches confirmation pending\n",
+  "assertion_summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "assertions": [
+    {
+      "name": "wait_for:plumbing case reaches confirmation pending",
+      "passed": false,
+      "detail": "Timed out waiting for plumbing case reaches confirmation pending."
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-04-03T10:14:48.573197+00:00",
+      "action": "provider_text",
+      "ok": true,
+      "detail": "approved, send contract fast",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:04.326040+00:00",
+      "action": "client_text",
+      "ok": true,
+      "detail": "Bro, kitchen sink leak aanu, urgent. Quote parayamo?",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:11.324415+00:00",
+      "action": "client_media",
+      "ok": true,
+      "detail": "image:plumbing_leak.svg",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:20.616142+00:00",
+      "action": "client_voice",
+      "ok": true,
+      "detail": "Pipe joint change cheyyanam. Innu thanne cheythal nannayirikkum. Rs 4500 ok if parts simple aanu. Tile work venda.",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:27.495655+00:00",
+      "action": "client_media",
+      "ok": true,
+      "detail": "document:service_history_note.txt",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:28.214569+00:00",
+      "action": "wait_for",
+      "ok": true,
+      "detail": "agreement creation for plumbing case",
+      "data": null
+    },
+    {
+      "at": "2026-04-03T10:15:32.964766+00:00",
+      "action": "provider_decision",
+      "ok": true,
+      "detail": "approve on agr_10ace7920521",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "data": {
+            "agreement_id": "agr_10ace7920521",
+            "decision": "approve",
+            "message": "Approved. I've presented the current offer to the client and will handle questions or negotiation from here.",
+            "data": {
+              "agreement_id": "agr_10ace7920521",
+              "state": "contractor_approved",
+              "client_message": "Simulated contextual message.",
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_10ace7920521",
+                "version_number": 1,
+                "generated_at": "2026-04-03T10:15:31.424108+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Live Services will deliver Bro, kitchen sink leak aanu, urgent. Quote parayamo? for Rs 0.00 within urgent."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Bro, kitchen sink leak aanu, urgent. Quote parayamo?",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding."
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 0.00",
+                      "The signed version controls the commercial commitment between both parties."
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: urgent",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Bro, kitchen sink leak aanu, urgent. Quote parayamo?",
+                    "Price: Rs 0.00",
+                    "Timeline: urgent"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [],
+                  "questions": [
+                    "What final price should govern the contract?"
+                  ]
+                },
+                "assumption_detection": {
+                  "flags": [
+                    "Payment timing is still implicit.",
+                    "Exclusions are not explicit yet.",
+                    "Client responsibilities are not explicit yet."
+                  ],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Deliver only the explicit scope."
+                    ],
+                    "client": [
+                      "Provide approvals and access required by the final terms."
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Anything not stated should be treated as excluded until approved."
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "ask",
+                  "score": 0.81,
+                  "rationale": "There are still unresolved blockers before safe progression.",
+                  "top_questions": [
+                    "What final price should govern the contract?"
+                  ],
+                  "evidence_gaps": [
+                    "Price is not fixed yet.",
+                    "Payment timing is still implicit.",
+                    "Exclusions are not explicit yet."
+                  ],
+                  "caution_flags": [
+                    "Do not move forward until blockers are explicit in writing."
+                  ]
+                },
+                "readiness": {
+                  "ready": false,
+                  "score": 0.48,
+                  "pending_items": [
+                    "Price is not fixed yet.",
+                    "Payment timing is still implicit.",
+                    "Exclusions are not explicit yet.",
+                    "Client responsibilities are not explicit yet."
+                  ],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [
+                    "Payment timing is still implicit.",
+                    "Exclusions are not explicit yet.",
+                    "Client responsibilities are not explicit yet."
+                  ],
+                  "next_questions": [
+                    "What final price should govern the contract?"
+                  ],
+                  "last_reviewed_at": "2026-04-03T10:15:31.424108+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          },
+          "error": null
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:15:41.154879+00:00",
+      "action": "client_text",
+      "ok": true,
+      "detail": "YES, 4500 ok. Contract ayakku. Njan officeil aanu, kurachu kazhinju nokkam.",
+      "data": {
+        "status_code": 200,
+        "body": {
+          "success": true,
+          "app_status": 200
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T10:16:27.224765+00:00",
+      "action": "assert:wait_for:plumbing case reaches confirmation pending",
+      "ok": false,
+      "detail": "Timed out waiting for plumbing case reaches confirmation pending.",
+      "data": null
+    },
+    {
+      "at": "2026-04-03T10:16:27.225578+00:00",
+      "action": "scenario_exception",
+      "ok": false,
+      "detail": "plumbing case reaches confirmation pending",
+      "data": null
+    }
+  ],
+  "agreement": {
+    "agreement_id": "agr_10ace7920521",
+    "business_id": "biz_default",
+    "client_phone": "whatsapp:+919100000001",
+    "contractor_phone": "whatsapp:+919200000001",
+    "state": "contractor_approved",
+    "current_version": 1,
+    "created_at": "2026-04-03T10:14:53.979000",
+    "updated_at": "2026-04-03T10:15:38.107000",
+    "negotiation_rounds": 1,
+    "last_confirmation": {},
+    "metadata": {
+      "idempotency_key": "6efbfa4e6dd9d361c23a4cdff57ec90b769c85f0ca1ed97924cdbe62656c2f52",
+      "default_offer": {
+        "offer_id": "plumbing_repair",
+        "title": "Plumbing repair visit",
+        "summary": "Leak inspection, pipe-joint replacement, and testing.",
+        "scope_of_work": "Inspect plumbing issue, replace damaged joint or fitting, and test for leaks.",
+        "price": 4500.0,
+        "timeline": "1 day",
+        "conditions": [
+          "Parts outside normal fittings are extra",
+          "Client provides water shutoff access"
+        ],
+        "active": true,
+        "match_reason": "Best semantic overlap in the simulated offer matcher.",
+        "match_score": 0.84,
+        "selection_mode": "llm"
+      }
+    },
+    "contract_context": {
+      "template_version": "default_v1",
+      "agreement_id": "agr_10ace7920521",
+      "version_number": 1,
+      "generated_at": "2026-04-03T10:15:38.100030+00:00",
+      "summary": "Simulated dispute-prevention review completed.",
+      "headline": "Clarify the commercial meaning before signature.",
+      "juristic_lenses": [
+        {
+          "code": "avoid_gharar",
+          "label": "Avoid ambiguity and hidden uncertainty",
+          "inspiration": "Classical juristic concern with gharar and jahalah",
+          "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+        },
+        {
+          "code": "la_darar",
+          "label": "Prevent future harm before it materializes",
+          "inspiration": "The legal maxim la darar wa la dirar",
+          "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+        },
+        {
+          "code": "yaqin_over_shakk",
+          "label": "Replace doubt with explicit certainty",
+          "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+          "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+        },
+        {
+          "code": "maqasid_and_consequences",
+          "label": "Judge terms by consequences and preservation of interests",
+          "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+          "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+        },
+        {
+          "code": "precise_disagreement_point",
+          "label": "Isolate the exact point of disagreement",
+          "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+          "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+        },
+        {
+          "code": "defined_terms_and_intention",
+          "label": "Define terms and intentions precisely",
+          "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+          "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+        },
+        {
+          "code": "custom_must_be_named",
+          "label": "Do not rely on custom if it matters but is unstated",
+          "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+          "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+        }
+      ],
+      "sections": [
+        {
+          "title": "Agreement Summary",
+          "type": "summary",
+          "body": "SimLab Live Services will deliver Bro, kitchen sink leak aanu, urgent. Quote parayamo? for Rs 0.00 within urgent."
+        },
+        {
+          "title": "Scope Of Work",
+          "type": "clauses",
+          "items": [
+            "Service to be delivered: Bro, kitchen sink leak aanu, urgent. Quote parayamo?",
+            "Any work outside this stated scope requires a mutually approved update before it becomes binding."
+          ]
+        },
+        {
+          "title": "Price And Commercial Terms",
+          "type": "clauses",
+          "items": [
+            "Final agreed price: Rs 0.00",
+            "The signed version controls the commercial commitment between both parties."
+          ]
+        },
+        {
+          "title": "Timeline And Delivery",
+          "type": "clauses",
+          "items": [
+            "Target timeline: urgent",
+            "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+          ]
+        },
+        {
+          "title": "Change Control And Dispute Prevention",
+          "type": "clauses",
+          "items": [
+            "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+            "Only the latest approved contract version and recorded amendments should be treated as binding.",
+            "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+          ]
+        },
+        {
+          "title": "Business Policies",
+          "type": "text",
+          "body": "Changes after signature require a formal change order."
+        }
+      ],
+      "amendments": [],
+      "client_brief": {
+        "headline": "Clarify the commercial meaning before signature.",
+        "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+        "key_points": [
+          "Scope: Bro, kitchen sink leak aanu, urgent. Quote parayamo?",
+          "Price: Rs 0.00",
+          "Timeline: urgent"
+        ]
+      },
+      "ambiguity_prevention": {
+        "flags": [],
+        "questions": [
+          "What final price should govern the contract?"
+        ]
+      },
+      "assumption_detection": {
+        "flags": [
+          "Payment timing is still implicit.",
+          "Exclusions are not explicit yet.",
+          "Client responsibilities are not explicit yet."
+        ],
+        "questions": [],
+        "obligations": {
+          "service_provider": [
+            "Deliver only the explicit scope."
+          ],
+          "client": [
+            "Provide approvals and access required by the final terms."
+          ],
+          "shared_dependencies": [
+            "Dependencies affecting price or timeline should be explicit."
+          ],
+          "exclusions": [
+            "Anything not stated should be treated as excluded until approved."
+          ]
+        }
+      },
+      "consent_checklist": [
+        "Provider approved the latest terms.",
+        "Client had a chance to review assumptions and exclusions.",
+        "The latest version captures all agreed changes."
+      ],
+      "engagement_policy": {
+        "followup_allowed": true,
+        "validity_window": "",
+        "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+        "nudge_style": "consultative and specific"
+      },
+      "policy_signals": [],
+      "progression_risk": {
+        "mode": "ask",
+        "score": 0.81,
+        "rationale": "There are still unresolved blockers before safe progression.",
+        "top_questions": [
+          "What final price should govern the contract?"
+        ],
+        "evidence_gaps": [
+          "Price is not fixed yet.",
+          "Payment timing is still implicit.",
+          "Exclusions are not explicit yet."
+        ],
+        "caution_flags": [
+          "Do not move forward until blockers are explicit in writing."
+        ]
+      },
+      "readiness": {
+        "ready": false,
+        "score": 0.48,
+        "pending_items": [
+          "Price is not fixed yet.",
+          "Payment timing is still implicit.",
+          "Exclusions are not explicit yet.",
+          "Client responsibilities are not explicit yet."
+        ],
+        "explained_items": [
+          "The latest approved version should be treated as binding."
+        ],
+        "risk_flags": [
+          "Payment timing is still implicit.",
+          "Exclusions are not explicit yet.",
+          "Client responsibilities are not explicit yet."
+        ],
+        "next_questions": [
+          "What final price should govern the contract?"
+        ],
+        "last_reviewed_at": "2026-04-03T10:15:38.100030+00:00"
+      }
+    }
+  },
+  "change_order": {},
+  "artifacts": {
+    "session_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T101212Z_messy_plumbing_automation",
+    "interfaces_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T101212Z_messy_plumbing_automation\\interfaces",
+    "app_log": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T101212Z_messy_plumbing_automation\\app.out",
+    "mock_log": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T101212Z_messy_plumbing_automation\\mock.out"
+  },
+  "coverage": {
+    "openai_chat_calls": 74,
+    "customer_events": 10,
+    "provider_workspace_events": 1,
+    "media_assets": 3,
+    "automation_events": 0
+  }
+}

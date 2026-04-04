@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">
+  <rect width="320" height="220" fill="#eef4f7"/>
+  <rect x="28" y="34" width="264" height="150" rx="10" fill="#d6dde3" stroke="#8795a1" stroke-width="3"/>
+  <path d="M84 72 H228" stroke="#76828d" stroke-width="14" stroke-linecap="round"/>
+  <path d="M208 72 V144" stroke="#76828d" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="208" cy="118" r="8" fill="#335f7d"/>
+  <path d="M208 130 C200 146, 196 154, 208 170 C220 154, 216 146, 208 130 Z" fill="#4ea5d6"/>
+  <text x="36" y="206" font-size="18" fill="#39505d">SimLab plumbing leak sample</text>
+</svg>

@@ -1,0 +1,23 @@
+{
+  "session_label": "simlab_live_20260403T095236Z_multilingual_media_change_order",
+  "session_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order",
+  "interfaces_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order\\interfaces",
+  "app_base_url": "http://127.0.0.1:61827",
+  "mock_base_url": "http://127.0.0.1:61828",
+  "mongodb_db_name": "sl_95236Z_1_multilingual",
+  "business_id": "biz_default",
+  "customer_phone": "whatsapp:+919100000001",
+  "provider_phone": "whatsapp:+919200000001",
+  "business_phone": "whatsapp:+919300000001",
+  "admin_email": "simlab.admin@example.com",
+  "admin_password": "SimLabPass123!",
+  "strict_llm_mock": false,
+  "app_pid": 9372,
+  "mock_pid": 15976,
+  "logs": {
+    "app_out": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order\\app.out",
+    "app_err": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order\\app.err",
+    "mock_out": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order\\mock.out",
+    "mock_err": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_multilingual_media_change_order\\mock.err"
+  }
+}

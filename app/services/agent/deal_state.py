@@ -5,8 +5,8 @@ from typing import Any, Dict
 from app.services.agent.session import infer_focus, normalize_sales_session
 
 
-APPROVED_OR_LATER_STATES = {"contractor_approved", "negotiation", "agreed", "confirmation_pending", "signed"}
-NEGOTIATION_OR_LATER_STATES = {"negotiation", "agreed", "confirmation_pending", "signed"}
+APPROVED_OR_LATER_STATES = {"contractor_approved", "agreed", "confirmation_pending", "signed"}
+PRESENTED_OR_LATER_STATES = {"contractor_approved", "agreed", "confirmation_pending", "signed"}
 PRE_SIGN_STATES = {"draft_created", "pending_contractor", "contractor_approved", "negotiation", "agreed", "confirmation_pending"}
 
 
@@ -25,7 +25,7 @@ def infer_deal_snapshot(state: Dict[str, Any]) -> Dict[str, Any]:
     agreement_state = str(agreement_context.get("state") or "").strip()
     active_agreement_id = str(state.get("last_agreement_id") or sales_session.get("active_agreement_id") or agreement_context.get("agreement_id") or "").strip()
     provider_approved = bool(active_offer.get("provider_approved")) or agreement_state in APPROVED_OR_LATER_STATES
-    client_offer_presented = bool(active_offer.get("presented_to_client")) or agreement_state in NEGOTIATION_OR_LATER_STATES
+    client_offer_presented = bool(active_offer.get("presented_to_client")) or agreement_state in PRESENTED_OR_LATER_STATES
     signing_in_flight = bool(signing.get("contract_sent_at")) or agreement_state == "confirmation_pending"
     signed = bool(signing.get("signed_at")) or agreement_state == "signed" or str(sales_session.get("status") or "") == "won"
     clarity_pending = _dedupe_count(

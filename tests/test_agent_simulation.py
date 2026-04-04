@@ -400,6 +400,9 @@ class WorkflowAgreementTests(unittest.TestCase):
                     "timeline": "3 days",
                     "conditions": ["Paint and labour included", "Client provides site access between 9am and 6pm"],
                     "materials": ["Provider supplies paint and tools"],
+                    "payment_terms": ["50% advance and 50% on completion"],
+                    "exclusions": ["Ceiling repair"],
+                    "client_responsibilities": ["Client provides site access between 9am and 6pm"],
                 },
             },
             state={"workflow": {}, "agreement_context": {}, "last_agreement_id": ""},
@@ -625,6 +628,79 @@ class WorkflowAgreementTests(unittest.TestCase):
         latest_version = self.collections["agreement_versions"].docs[-1]
         self.assertEqual(float(latest_version["terms"]["price"]), 17500.0)
         self.assertEqual(latest_version["terms"]["timeline"], "5 days")
+
+    def test_default_offer_fills_blank_price_and_timeline_placeholders(self) -> None:
+        import app.services.agent.tools as tools_mod
+
+        tools_mod.get_business_profile.return_value = {
+            "business_id": "biz_default",
+            "name": "Contracts Co",
+            "business_type": "services",
+            "whatsapp_number": "whatsapp:+919999999999",
+            "vendor_phone": "whatsapp:+922222222222",
+            "default_offers": [
+                {
+                    "offer_id": "plumbing",
+                    "title": "Plumbing repair visit",
+                    "summary": "Leak inspection and repair",
+                    "scope_of_work": "Inspect plumbing issue, replace damaged joint or fitting, and test for leaks.",
+                    "price": 4500,
+                    "timeline": "1 day",
+                    "conditions": ["Parts outside normal fittings are extra"],
+                    "client_responsibilities": ["Client provides water shutoff access"],
+                    "active": True,
+                }
+            ],
+        }
+        observation = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Kitchen sink leak", "price": 0.0, "timeline": "urgent"},
+                "raw_message": "Kitchen sink leak urgent. Quote parayamo?",
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": "", "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(observation.ok)
+        self.assertEqual(float(observation.data["terms"]["price"]), 4500.0)
+        self.assertEqual(observation.data["terms"]["timeline"], "urgent")
+        self.assertEqual(observation.data["terms"]["client_responsibilities"], ["Client provides water shutoff access"])
+
+    def test_contractor_approve_merges_terms_from_provider_message(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {"scope_of_work": "Kitchen sink leak", "price": 0.0, "timeline": "urgent"},
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": "", "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        observation = execute_tool(
+            "contractor_approve",
+            {
+                "agreement_id": agreement_id,
+                "raw_message": "Approved. Standard leak repair visit for Rs 4500 in 1 day. Tile work excluded. 50% advance on arrival.",
+            },
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}, "sales_session": {}},
+            user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(observation.ok)
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(float(latest_version["terms"]["price"]), 4500.0)
+        self.assertEqual(latest_version["terms"]["timeline"], "1 day")
+        self.assertTrue(latest_version["terms"]["exclusions"])
+        self.assertTrue(latest_version["terms"]["conditions"])
 
     def test_agent_run_returns_signed_reply(self) -> None:
         import app.services.agent.main_agent as main_mod

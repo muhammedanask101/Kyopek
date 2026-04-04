@@ -13,9 +13,13 @@ from app.core.settings import get_settings
 from app.services.messaging.utils import normalize_phone, to_meta_recipient
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_meta(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[messaging.meta] {event} {normalized}".rstrip())
+    _safe_log_line(f"[messaging.meta] {event} {normalized}".rstrip())
 
 
 class MetaProviderError(RuntimeError):
@@ -40,7 +44,7 @@ class MetaProvider:
                 retryable=False,
             )
 
-        url = f"https://graph.facebook.com/{settings.meta_graph_api_version}/{phone_number_id}/messages"
+        url = f"{settings.meta_graph_api_base_url}/{settings.meta_graph_api_version}/{phone_number_id}/messages"
         body = json.dumps(
             {
                 "messaging_product": "whatsapp",
@@ -152,7 +156,7 @@ class MetaProvider:
         settings = get_settings()
         if not settings.meta_whatsapp_access_token:
             raise MetaProviderError("Meta access token is required to fetch media metadata.", retryable=False)
-        url = f"https://graph.facebook.com/{settings.meta_graph_api_version}/{media_id}"
+        url = f"{settings.meta_graph_api_base_url}/{settings.meta_graph_api_version}/{media_id}"
         request = urllib.request.Request(
             url,
             headers={"Authorization": f"Bearer {settings.meta_whatsapp_access_token}"},

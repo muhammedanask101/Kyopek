@@ -1,0 +1,58 @@
+{
+  "generated_at": "2026-04-03T11:25:54.716479+00:00",
+  "passed": 3,
+  "failed": 0,
+  "scenarios": [
+    {
+      "scenario": "multilingual_media_change_order",
+      "passed": true,
+      "report_path": "simlab\\reports\\live\\simlab_live_20260403T112024Z_multilingual_media_change_order.json",
+      "assertions": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      "coverage": {
+        "openai_chat_calls": 114,
+        "customer_events": 19,
+        "provider_workspace_events": 3,
+        "media_assets": 5,
+        "automation_events": 0
+      }
+    },
+    {
+      "scenario": "messy_plumbing_automation",
+      "passed": true,
+      "report_path": "simlab\\reports\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation.json",
+      "assertions": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      "coverage": {
+        "openai_chat_calls": 90,
+        "customer_events": 14,
+        "provider_workspace_events": 1,
+        "media_assets": 3,
+        "automation_events": 1
+      }
+    },
+    {
+      "scenario": "malayalam_workspace_media_mix",
+      "passed": true,
+      "report_path": "simlab\\reports\\live\\simlab_live_20260403T112024Z_malayalam_workspace_media_mix.json",
+      "assertions": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0
+      },
+      "coverage": {
+        "openai_chat_calls": 100,
+        "customer_events": 15,
+        "provider_workspace_events": 2,
+        "media_assets": 4,
+        "automation_events": 0
+      }
+    }
+  ]
+}

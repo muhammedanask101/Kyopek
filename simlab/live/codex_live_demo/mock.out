@@ -1,0 +1,6 @@
+INFO:     127.0.0.1:50745 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50766 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50767 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50770 - "POST /meta/v19.0/simlab-phone-id/messages HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50762 - "POST /simlab/inbound/client HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50842 - "GET /health HTTP/1.1" 200 OK

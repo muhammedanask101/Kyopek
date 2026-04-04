@@ -28,6 +28,10 @@ settings = get_settings()
 init_db()
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.mongo_db = get_mongo_database()
@@ -82,7 +86,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    print(f"[app] unhandled_exception path={request.url.path!r} error={exc!r}")
+    _safe_log_line(f"[app] unhandled_exception path={request.url.path!r} error={exc!r}")
     if should_wrap_api_response(request.url.path):
         return JSONResponse(status_code=500, content=error_response("Internal server error."))
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})

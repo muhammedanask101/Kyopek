@@ -1,0 +1,21 @@
+INFO:     127.0.0.1:50760 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50763 - "GET /health HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='text' message_id='wamid.client.6ffc28c905fd' body_preview='I need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='I need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion.' workflow='draft_created' goal='deal_progression'
+[agent.controller] context_built phone='whatsapp:+919100000001' style='english' segment=None semantic_count=0 history_count=0 memory_mode='full' pre_intent='negotiation' pre_tier='smart'
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='negotiation' steps=1 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='negotiation' reply_preview='I can prepare this around Rs 18000.00 with a timeline of 3 days. I’ll confirm the final terms before you commit.' tools=[] steps=1 llm_tier='smart'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='negotiation' uncertainty=0.109 goal_status='active'
+INFO:     127.0.0.1:50764 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50769 - "GET /api/business/provider-reviews HTTP/1.1" 200 OK
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='I can prepare this around Rs 18000.00 with a timeline of 3 days. I’ll confirm the final terms before you commit.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=112 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.b1eee2d324cd'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.b1eee2d324cd'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:50765 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50774 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50775 - "GET /api/business/provider-reviews HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50776 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50777 - "GET /api/business/clients HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50841 - "GET /health HTTP/1.1" 200 OK

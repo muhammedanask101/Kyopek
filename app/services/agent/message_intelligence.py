@@ -18,6 +18,9 @@ _TEXT_REPLACEMENTS = {
 _MONEY_RE = re.compile(r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lakhs)?", re.IGNORECASE)
 _TIMELINE_RE = re.compile(r"(\d+\s*(?:to|-)?\s*\d*\s*(?:days|day|weeks|week|months|month))", re.IGNORECASE)
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+_MONEY_STRICT_RE = re.compile(r"(?:â‚¹|rs\.?|inr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lakhs)?", re.IGNORECASE)
+_MONEY_CONTEXT_RE = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lakhs)?\s*(?:budget|price|cost|charges|rate|quote|quotation|estimate)", re.IGNORECASE)
+_TIMELINE_EXTENDED_RE = re.compile(r"(\d+\s*(?:to|-)?\s*\d*\s*(?:days|day|weeks|week|months|month|divasam|azhcha|masam))", re.IGNORECASE)
 
 QUESTION_WORDS = {"what", "how", "why", "when", "which", "can you", "do you", "tell me", "explain"}
 SERVICE_WORDS = {
@@ -64,7 +67,7 @@ CLARITY_WORDS = {
     "handover",
 }
 BUYING_WORDS = {"book", "start", "proceed", "go ahead", "let's do it", "lets do it", "works for me", "sounds good"}
-SIGNING_WORDS = {"sign", "signed", "signature", "otp", "contract link", "agreement link", "terms link"}
+SIGNING_WORDS = {"sign", "signed", "signature", "otp", "contract link", "agreement link", "terms link", "send contract", "send the contract", "contract ayakku", "ayakku"}
 APPROVAL_WORDS = {"approved", "approve", "go ahead", "looks good", "works", "yes"}
 REJECTION_WORDS = {"not interested", "leave it", "forget it", "drop it", "no thanks", "cancel", "stop", "never mind"}
 
@@ -100,7 +103,12 @@ def content_tokens(text: str, *, stop_words: Iterable[str] | None = None) -> set
 
 
 def extract_money_amount(text: str) -> float | None:
-    match = _MONEY_RE.search(normalize_text_artifacts(text))
+    normalized = normalize_text_artifacts(text)
+    match = _MONEY_STRICT_RE.search(normalized)
+    if not match:
+        match = _MONEY_CONTEXT_RE.search(normalized)
+    if not match:
+        match = _MONEY_RE.search(normalized)
     if not match:
         return None
     amount = float(match.group(1).replace(",", ""))
@@ -118,10 +126,10 @@ def extract_budget_signal(text: str) -> float | None:
 
 def extract_timeline_phrase(text: str) -> str:
     lowered = normalize_text_artifacts(text).lower()
-    match = _TIMELINE_RE.search(lowered)
+    match = _TIMELINE_EXTENDED_RE.search(lowered) or _TIMELINE_RE.search(lowered)
     if match:
         return match.group(1).strip()
-    for token in ("same day", "next day", "next week", "asap", "urgent"):
+    for token in ("same day", "next day", "next week", "asap", "urgent", "innu thanne"):
         if token in lowered:
             return token
     return ""
@@ -153,7 +161,7 @@ def detect_message_features(message: str) -> Dict[str, Any]:
     hard_reject = any(token in lowered for token in REJECTION_WORDS)
     amount = extract_money_amount(normalized)
     timeline = extract_timeline_phrase(normalized)
-    yes_signal = _looks_like_yes(lowered) or buying_signal
+    yes_signal = _looks_like_yes(lowered) or any(token in lowered for token in {"go ahead", "works for me", "let's do it", "lets do it", "book it", "book this", "proceed"})
     mixed_intent = sum(
         int(flag)
         for flag in (
@@ -380,7 +388,10 @@ def _normalized_list(value: Any) -> List[str]:
 
 
 def _looks_like_yes(lowered: str) -> bool:
-    return lowered.strip() in {"yes", "ok", "okay", "agree", "approved", "confirm", "confirmed", "signed", "done"}
+    stripped = lowered.strip()
+    if stripped in {"yes", "ok", "okay", "agree", "approved", "confirm", "confirmed", "signed", "done"}:
+        return True
+    return bool(re.match(r"^(yes|ok|okay|agree|approved|confirm|confirmed)\b", stripped))
 
 
 def _conditionish_note(message: str) -> str:

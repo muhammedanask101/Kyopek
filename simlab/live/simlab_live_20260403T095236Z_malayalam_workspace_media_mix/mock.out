@@ -1,0 +1,15 @@
+INFO:     127.0.0.1:64891 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64908 - "POST /simlab/inbound/client HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64918 - "GET /meta/v19.0/mid_06bba503fc56 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64919 - "GET /meta/media/mid_06bba503fc56 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64920 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64913 - "POST /simlab/inbound/client HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64923 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64921 - "POST /simlab/inbound/client HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64926 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64924 - "POST /simlab/inbound/client HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:64929 - "GET /meta/v19.0/mid_0cacdf587869 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64930 - "GET /meta/media/mid_0cacdf587869 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64931 - "POST /v1/audio/transcriptions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64932 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64927 - "POST /simlab/inbound/client HTTP/1.1" 500 Internal Server Error

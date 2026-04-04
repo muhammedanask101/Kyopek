@@ -21,9 +21,13 @@ from app.services.messaging.utils import normalize_phone
 from app.models.order import OrderRecord
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_vendor(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[service_provider] {event} {normalized}".rstrip())
+    _safe_log_line(f"[service_provider] {event} {normalized}".rstrip())
 
 
 def send_whatsapp_message(
@@ -66,11 +70,11 @@ def send_whatsapp_message(
         debug_mode=get_settings().debug_mode,
     )
     if get_settings().debug_mode:
-        print("=== DEBUG WHATSAPP MESSAGE ===")
-        print(f"FROM: {normalized_from}")
-        print(f"TO: {normalized_to}")
-        print(body)
-        print("==============================")
+        _safe_log_line("=== DEBUG WHATSAPP MESSAGE ===")
+        _safe_log_line(f"FROM: {normalized_from}")
+        _safe_log_line(f"TO: {normalized_to}")
+        _safe_log_line(body)
+        _safe_log_line("==============================")
         return {"success": True, "debug": True, "provider": "debug"}
     policy = enforce_messaging_policy(
         business_id=business_id,
@@ -1265,6 +1269,17 @@ def _normalize_default_offers(default_offers: Optional[List[Dict[str, Any]]]) ->
             normalized_conditions = [line.strip() for line in conditions.splitlines() if line.strip()]
         else:
             normalized_conditions = [str(item).strip() for item in conditions if str(item).strip()]
+        list_fields = {
+            "milestones": _normalize_offer_list(raw.get("milestones")),
+            "materials": _normalize_offer_list(raw.get("materials")),
+            "deliverables": _normalize_offer_list(raw.get("deliverables")),
+            "exclusions": _normalize_offer_list(raw.get("exclusions")),
+            "client_responsibilities": _normalize_offer_list(raw.get("client_responsibilities")),
+            "provider_responsibilities": _normalize_offer_list(raw.get("provider_responsibilities")),
+            "assumptions": _normalize_offer_list(raw.get("assumptions")),
+            "payment_terms": _normalize_offer_list(raw.get("payment_terms")),
+            "cancellation_terms": _normalize_offer_list(raw.get("cancellation_terms")),
+        }
         offers.append(
             {
                 "offer_id": str(raw.get("offer_id") or generate_id("offer")),
@@ -1274,10 +1289,29 @@ def _normalize_default_offers(default_offers: Optional[List[Dict[str, Any]]]) ->
                 "price": float(raw.get("price") or 0.0),
                 "timeline": timeline,
                 "conditions": normalized_conditions,
+                **list_fields,
+                "warranty": str(raw.get("warranty") or "").strip(),
+                "availability_window": str(raw.get("availability_window") or "").strip(),
+                "validity_window": str(raw.get("validity_window") or "").strip(),
                 "active": bool(raw.get("active", True)),
             }
         )
     return offers
+
+
+def _normalize_offer_list(value: Any) -> List[str]:
+    if isinstance(value, str):
+        raw_items = value.splitlines()
+    elif isinstance(value, list):
+        raw_items = value
+    else:
+        raw_items = []
+    normalized: List[str] = []
+    for item in raw_items:
+        text = str(item or "").strip()
+        if text and text not in normalized:
+            normalized.append(text)
+    return normalized[:8]
 
 
 def _vendor_contact_phone(business_id: str) -> str:

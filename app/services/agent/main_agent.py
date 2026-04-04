@@ -18,9 +18,13 @@ MAX_STEPS = 6
 INTERNAL_TOOLS = {"inspect_customer_context", "inspect_business_context", "inspect_memory_context"}
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_main_agent(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[agent.main] {event} {normalized}".rstrip())
+    _safe_log_line(f"[agent.main] {event} {normalized}".rstrip())
 
 
 async def run_agent(user_message: str, user: Dict[str, Any], state: Dict[str, Any], memory_payload: Dict[str, Any], profile: Dict[str, Any], learning_profile: Dict[str, Any], style: str) -> AgentRunResult:

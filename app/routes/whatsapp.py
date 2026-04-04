@@ -22,9 +22,13 @@ limiter = Limiter(key_func=get_remote_address)
 _RECENT_WEBHOOKS: dict[str, float] = {}
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_whatsapp(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[route.whatsapp] {event} {normalized}".rstrip())
+    _safe_log_line(f"[route.whatsapp] {event} {normalized}".rstrip())
 
 
 async def verify_request(request: Request) -> bool:

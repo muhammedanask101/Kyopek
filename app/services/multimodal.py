@@ -90,7 +90,6 @@ def _store_media_asset(*, business_id: str, phone: str, incoming: Dict[str, Any]
         "provider": "meta",
         "message_id": str(incoming.get("message_id") or "").strip(),
         "kind": kind,
-        "media_id": str(attachment.get("media_id") or "").strip(),
         "mime_type": str(attachment.get("mime_type") or download.get("content_type") or "").strip(),
         "caption": str(attachment.get("caption") or "").strip(),
         "filename": str(attachment.get("filename") or "").strip(),
@@ -103,9 +102,14 @@ def _store_media_asset(*, business_id: str, phone: str, incoming: Dict[str, Any]
         "analysis": analysis,
         "created_at": utc_now(),
     }
+    media_id = str(attachment.get("media_id") or document["asset_id"]).strip()
+    document["media_id"] = media_id
+    persisted = dict(document)
+    persisted.pop("asset_id", None)
+    persisted.pop("created_at", None)
     get_collection("media_assets").update_one(
-        {"provider": "meta", "media_id": document["media_id"]} if document["media_id"] else {"asset_id": document["asset_id"]},
-        {"$set": document, "$setOnInsert": {"asset_id": document["asset_id"], "created_at": document["created_at"]}},
+        {"provider": "meta", "media_id": media_id},
+        {"$set": persisted, "$setOnInsert": {"asset_id": document["asset_id"], "created_at": document["created_at"]}},
         upsert=True,
     )
     record_evidence_entry(

@@ -1,0 +1,129 @@
+{
+  "scenario": "malayalam_workspace_media_mix",
+  "description": "Malayalam-heavy waterproofing flow with contact share, reaction, document, voice note, provider counter, workspace brief inspection, and final signature.",
+  "session_label": "simlab_live_20260403T095236Z_malayalam_workspace_media_mix",
+  "passed": false,
+  "error": "waterproofing case enters negotiation\nTraceback (most recent call last):\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_runner.py\", line 326, in main\n    scenario.run(env)\n    ~~~~~~~~~~~~^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_scenarios.py\", line 115, in malayalam_workspace_media_mix\n    env.wait_for(lambda: str((env.latest_agreement() or {}).get(\"state\") or \"\") == \"negotiation\", \"waterproofing case enters negotiation\")\n    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live_runner.py\", line 59, in wait_for\n    raise AssertionError(description)\nAssertionError: waterproofing case enters negotiation\n",
+  "assertion_summary": {
+    "total": 1,
+    "passed": 0,
+    "failed": 1
+  },
+  "assertions": [
+    {
+      "name": "wait_for:waterproofing case enters negotiation",
+      "passed": false,
+      "detail": "Timed out waiting for waterproofing case enters negotiation."
+    }
+  ],
+  "steps": [
+    {
+      "at": "2026-04-03T09:56:16.646293+00:00",
+      "action": "client_text",
+      "ok": false,
+      "detail": "Terrace waterproofing \u0d35\u0d47\u0d23\u0d02. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+      "data": {
+        "status_code": 500,
+        "body": {
+          "detail": "{'raw': 'Internal Server Error'}"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:56:17.111028+00:00",
+      "action": "client_media",
+      "ok": false,
+      "detail": "document:waterproofing_scope_note.txt",
+      "data": {
+        "status_code": 500,
+        "body": {
+          "detail": "{'detail': 'Internal server error.'}"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:56:17.513602+00:00",
+      "action": "client_contacts",
+      "ok": false,
+      "detail": "contacts shared",
+      "data": {
+        "status_code": 500,
+        "body": {
+          "detail": "{'detail': 'Internal server error.'}"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:56:18.016781+00:00",
+      "action": "client_reaction",
+      "ok": false,
+      "detail": "\ud83d\udc4d",
+      "data": {
+        "status_code": 500,
+        "body": {
+          "detail": "{'detail': 'Internal server error.'}"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:56:18.476841+00:00",
+      "action": "client_voice",
+      "ok": false,
+      "detail": "Surface prep cheythu crack fill cheyyanam. Weather clear aanenkil start cheyyam. 50% advance ok.",
+      "data": {
+        "status_code": 500,
+        "body": {
+          "detail": "{'detail': 'Internal server error.'}"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:56:19.500066+00:00",
+      "action": "wait_for",
+      "ok": true,
+      "detail": "agreement creation for waterproofing case",
+      "data": null
+    },
+    {
+      "at": "2026-04-03T09:56:21.120659+00:00",
+      "action": "provider_decision",
+      "ok": false,
+      "detail": "counter on ",
+      "data": {
+        "status_code": 404,
+        "body": {
+          "detail": "Not Found"
+        }
+      }
+    },
+    {
+      "at": "2026-04-03T09:57:07.697891+00:00",
+      "action": "assert:wait_for:waterproofing case enters negotiation",
+      "ok": false,
+      "detail": "Timed out waiting for waterproofing case enters negotiation.",
+      "data": null
+    },
+    {
+      "at": "2026-04-03T09:57:07.699364+00:00",
+      "action": "scenario_exception",
+      "ok": false,
+      "detail": "waterproofing case enters negotiation",
+      "data": null
+    }
+  ],
+  "agreement": {},
+  "change_order": {},
+  "artifacts": {
+    "session_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_malayalam_workspace_media_mix",
+    "interfaces_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_malayalam_workspace_media_mix\\interfaces",
+    "app_log": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_malayalam_workspace_media_mix\\app.out",
+    "mock_log": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T095236Z_malayalam_workspace_media_mix\\mock.out"
+  },
+  "coverage": {
+    "openai_chat_calls": 8,
+    "customer_events": 5,
+    "provider_workspace_events": 0,
+    "media_assets": 0,
+    "automation_events": 0
+  }
+}

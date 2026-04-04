@@ -1,0 +1,23 @@
+{
+  "session_label": "simlab_live_20260403T112024Z_messy_plumbing_automation",
+  "session_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation",
+  "interfaces_dir": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation\\interfaces",
+  "app_base_url": "http://127.0.0.1:51161",
+  "mock_base_url": "http://127.0.0.1:51162",
+  "mongodb_db_name": "simlab_live_codex_live_demo",
+  "business_id": "biz_default",
+  "customer_phone": "whatsapp:+919100000001",
+  "provider_phone": "whatsapp:+919200000001",
+  "business_phone": "whatsapp:+919300000001",
+  "admin_email": "simlab.admin@example.com",
+  "admin_password": "SimLabPass123!",
+  "strict_llm_mock": false,
+  "app_pid": 3356,
+  "mock_pid": 12132,
+  "logs": {
+    "app_out": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation\\app.out",
+    "app_err": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation\\app.err",
+    "mock_out": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation\\mock.out",
+    "mock_err": "C:\\Users\\LENOVO\\Desktop\\Whappers\\simlab\\live\\simlab_live_20260403T112024Z_messy_plumbing_automation\\mock.err"
+  }
+}

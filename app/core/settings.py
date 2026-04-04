@@ -51,6 +51,7 @@ class Settings:
         provider_priority = os.getenv("LLM_PROVIDER_PRIORITY", "openai,gemini").strip()
         self.llm_provider_priority = [item.strip().lower() for item in provider_priority.split(",") if item.strip()]
         self.meta_graph_api_version = os.getenv("META_GRAPH_API_VERSION", "v19.0").strip() or "v19.0"
+        self.meta_graph_api_base_url = os.getenv("META_GRAPH_API_BASE_URL", "https://graph.facebook.com").strip().rstrip("/")
         self.meta_whatsapp_access_token = os.getenv("META_WHATSAPP_ACCESS_TOKEN", "").strip()
         self.meta_whatsapp_phone_number_id = os.getenv("META_WHATSAPP_PHONE_NUMBER_ID", "").strip()
         self.meta_whatsapp_verify_token = os.getenv("META_WHATSAPP_VERIFY_TOKEN", "").strip()

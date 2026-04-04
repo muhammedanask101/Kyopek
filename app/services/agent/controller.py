@@ -29,9 +29,13 @@ from app.services.agent.executor import handle_pending_action
 from app.services.intelligence.customer_profile import get_customer_profile, update_last_active
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_controller(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[agent.controller] {event} {normalized}".rstrip())
+    _safe_log_line(f"[agent.controller] {event} {normalized}".rstrip())
 
 
 async def process_incoming_message(message: str, user: Dict[str, Any]) -> str:

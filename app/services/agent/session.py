@@ -61,6 +61,7 @@ DEFAULT_SALES_SESSION: Dict[str, Any] = {
     "signing": {
         "contract_terms_url": "",
         "contract_sent_at": None,
+        "prepared_for_version": 0,
         "signed_at": None,
     },
     "reminders": {
@@ -97,9 +98,11 @@ def persist_sales_session(session: Dict[str, Any]) -> Dict[str, Any]:
     normalized["current_focus"] = infer_focus(normalized)
     normalized["updated_at"] = now
     normalized.setdefault("created_at", now)
+    persisted = dict(normalized)
+    persisted.pop("created_at", None)
     get_collection("sales_sessions").update_one(
         {"business_id": normalized["business_id"], "client_phone": normalized["client_phone"]},
-        {"$set": normalized, "$setOnInsert": {"created_at": normalized["created_at"]}},
+        {"$set": persisted, "$setOnInsert": {"created_at": normalized["created_at"]}},
         upsert=True,
     )
     return normalized

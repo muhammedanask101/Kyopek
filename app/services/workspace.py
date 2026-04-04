@@ -4,6 +4,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection, parse_datetime, to_iso, utc_now
+from app.services.agent.memory import get_state, persist_state
 from app.services.agreement import get_current_version
 from app.services.agent.tools import execute_tool
 from app.services.change_orders import approve_change_order, list_change_orders, reject_change_order
@@ -454,6 +455,11 @@ def apply_provider_decision(
         )
     if not observation.ok:
         raise ValueError(observation.error or "Provider decision failed.")
+    _apply_workspace_state_patch(
+        business_id=business_id,
+        phone=str(agreement.get("client_phone") or ""),
+        patch=dict(observation.state_patch or {}),
+    )
     get_collection("interaction_events").insert_one(
         {
             "business_id": business_id,
@@ -469,6 +475,25 @@ def apply_provider_decision(
         "message": observation.message,
         "data": observation.data,
     }
+
+
+def _apply_workspace_state_patch(*, business_id: str, phone: str, patch: dict[str, Any]) -> None:
+    normalized_phone = str(phone or "").strip()
+    if not normalized_phone or not patch:
+        return
+    state = get_state(normalized_phone, business_id)
+    _merge_workspace_state_patch(state, patch)
+    persist_state(normalized_phone, business_id, state, "customer")
+
+
+def _merge_workspace_state_patch(state: dict[str, Any], patch: dict[str, Any]) -> None:
+    for key, value in (patch or {}).items():
+        if isinstance(value, dict) and isinstance(state.get(key), dict):
+            merged = dict(state.get(key) or {})
+            _merge_workspace_state_patch(merged, value)
+            state[key] = merged
+        else:
+            state[key] = value
 
 
 def apply_change_order_decision(

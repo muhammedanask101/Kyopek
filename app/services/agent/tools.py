@@ -340,9 +340,36 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
     if not agreement:
         return ToolObservation(tool="contractor_approve", ok=False, message="", error="Agreement not found.")
     raw_message = str(args.get("raw_message") or args.get("message") or "approved")
+    version = get_current_version(agreement_id) or {}
+    current_terms = dict(version.get("terms") or {})
+    should_apply_approval_terms = bool(args.get("terms")) or any(
+        token in raw_message.lower()
+        for token in {"rs", "₹", "inr", "day", "days", "week", "month", "exclude", "included", "include", "advance", "payment", "warranty", "access"}
+    )
+    if should_apply_approval_terms:
+        approval_terms = _merge_term_updates(
+            current_terms,
+            _normalize_structured_changes(
+                dict(args.get("terms") or {}),
+                message=raw_message,
+                current_terms=current_terms,
+                business=business,
+                sales_session=dict(state.get("sales_session") or {}),
+                memory=dict(args.get("memory") or {}),
+                sender="service_provider",
+            ),
+        )
+        if approval_terms != current_terms:
+            updated_terms = persist_agreement_terms(
+                agreement_id=agreement_id,
+                terms=approval_terms,
+                created_by="service_provider",
+                business_id=business_id,
+                metadata={"idempotency_key": _idempotency_key("contractor_approve_terms", {"agreement_id": agreement_id, "raw_message": raw_message})},
+            )
+            version = updated_terms["version"]
     mark_contractor_queue_responded(agreement_id, str(agreement.get("contractor_phone") or ""))
     updated = _apply_agreement_state(agreement_id, "contractor_approved", business_id, metadata={"updated_at": utc_now()})
-    version = get_current_version(agreement_id) or {}
     contract_context = refresh_contract_context(
         agreement_id,
         business_id=business_id,
@@ -441,6 +468,7 @@ def _tool_update_agreement_terms(args: Dict[str, Any], state: Dict[str, Any], us
                     "provider_approved": str(args.get("created_by") or "agent") in {"service_provider", "vendor"},
                     "updated_at": utc_now().isoformat(),
                 },
+                "signing": _reset_signing_session_patch(),
                 "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "negotiate",
             },
@@ -596,6 +624,8 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
         },
         "contract_review": _contract_review_snapshot(contract_context),
     }
+    if offer_terms != current_terms:
+        sales_patch["signing"] = _reset_signing_session_patch()
     return ToolObservation(
         tool="record_negotiation_event",
         ok=True,
@@ -728,7 +758,11 @@ def _tool_confirm_agreement(args: Dict[str, Any], state: Dict[str, Any], user: D
             "agreement_context": {"phase": "confirmation_pending", "updated_at": utc_now().isoformat(), "state": updated["state"], "contract_context": contract_context},
             "sales_session": {
                 "active_offer": {"client_status": "accepted", "updated_at": utc_now().isoformat()},
-                "signing": {"contract_terms_url": contract_link, "contract_sent_at": utc_now().isoformat()},
+                "signing": {
+                    "contract_terms_url": contract_link,
+                    "contract_sent_at": utc_now().isoformat(),
+                    "prepared_for_version": int(signing.get("prepared_for_version") or version.get("version_number") or 0),
+                },
                 "contract_review": _contract_review_snapshot(contract_context),
                 "current_focus": "signing",
                 "status": "active",
@@ -1215,23 +1249,38 @@ def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state:
 
 def _merge_terms_with_offer(terms: Dict[str, Any], offer: Dict[str, Any]) -> Dict[str, Any]:
     merged = dict(terms or {})
-    merged.setdefault("scope_of_work", str(offer.get("scope_of_work") or offer.get("summary") or ""))
-    merged.setdefault("price", float(offer.get("price") or 0.0))
-    merged.setdefault("timeline", str(offer.get("timeline") or ""))
-    merged.setdefault("conditions", list(offer.get("conditions") or []))
-    merged.setdefault("milestones", list(offer.get("milestones") or []))
-    merged.setdefault("materials", list(offer.get("materials") or []))
-    merged.setdefault("deliverables", list(offer.get("deliverables") or []))
-    merged.setdefault("exclusions", list(offer.get("exclusions") or []))
-    merged.setdefault("client_responsibilities", list(offer.get("client_responsibilities") or []))
-    merged.setdefault("provider_responsibilities", list(offer.get("provider_responsibilities") or []))
-    merged.setdefault("assumptions", list(offer.get("assumptions") or []))
-    merged.setdefault("payment_terms", list(offer.get("payment_terms") or []))
-    merged.setdefault("cancellation_terms", list(offer.get("cancellation_terms") or []))
-    merged.setdefault("warranty", str(offer.get("warranty") or ""))
-    merged.setdefault("availability_window", str(offer.get("availability_window") or ""))
-    merged.setdefault("validity_window", str(offer.get("validity_window") or ""))
+    if _is_blank_term_value(merged.get("scope_of_work")):
+        merged["scope_of_work"] = str(offer.get("scope_of_work") or offer.get("summary") or "")
+    if _is_blank_term_value(merged.get("price")):
+        merged["price"] = float(offer.get("price") or 0.0)
+    if _is_blank_term_value(merged.get("timeline")):
+        merged["timeline"] = str(offer.get("timeline") or "")
+    for key in (
+        "conditions",
+        "milestones",
+        "materials",
+        "deliverables",
+        "exclusions",
+        "client_responsibilities",
+        "provider_responsibilities",
+        "assumptions",
+        "payment_terms",
+        "cancellation_terms",
+    ):
+        if _is_blank_term_value(merged.get(key)):
+            merged[key] = list(offer.get(key) or [])
+    for key in ("warranty", "availability_window", "validity_window"):
+        if _is_blank_term_value(merged.get(key)):
+            merged[key] = str(offer.get(key) or "")
     return merged
+
+
+def _is_blank_term_value(value: Any) -> bool:
+    if value in (None, "", [], {}):
+        return True
+    if isinstance(value, (int, float)):
+        return float(value) == 0.0
+    return False
 
 
 def _normalize_structured_changes(
@@ -1322,6 +1371,15 @@ def _merge_term_updates(current_terms: Dict[str, Any], changes: Dict[str, Any]) 
 
 def _format_change_summary(changes: Dict[str, Any]) -> str:
     return summarize_term_changes(changes)
+
+
+def _reset_signing_session_patch() -> Dict[str, Any]:
+    return {
+        "contract_terms_url": "",
+        "contract_sent_at": None,
+        "prepared_for_version": 0,
+        "signed_at": None,
+    }
 
 
 def _content_tokens(text: str) -> set[str]:

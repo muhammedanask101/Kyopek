@@ -12,9 +12,13 @@ from app.services.llm.utils import normalize_llm_json, safe_user_facing_text
 _LAST_ROUTE_STATUS: dict[str, Any] = {"provider": "", "model": "", "fallback_used": False}
 
 
+def _safe_log_line(text: str) -> None:
+    print(str(text).encode("ascii", errors="backslashreplace").decode("ascii"))
+
+
 def _log_llm(event: str, **details: Any) -> None:
     normalized = " ".join(f"{key}={repr(value)}" for key, value in details.items())
-    print(f"[llm] {event} {normalized}".rstrip())
+    _safe_log_line(f"[llm] {event} {normalized}".rstrip())
 
 
 def get_llm_router_status() -> dict[str, Any]:

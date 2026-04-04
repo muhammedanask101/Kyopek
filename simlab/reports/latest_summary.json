@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-04-03T09:06:31.139612+00:00",
+  "scenarios": [
+    {
+      "scenario": "autonomous_full_terms_close",
+      "passed": false,
+      "assertions": {
+        "total": 6,
+        "passed": 5,
+        "failed": 1
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_autonomous_full_terms_close.json"
+    },
+    {
+      "scenario": "autonomous_counter_acceptance",
+      "passed": false,
+      "assertions": {
+        "total": 5,
+        "passed": 4,
+        "failed": 1
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_autonomous_counter_acceptance.json"
+    },
+    {
+      "scenario": "happy_path_close",
+      "passed": true,
+      "assertions": {
+        "total": 11,
+        "passed": 11,
+        "failed": 0
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_happy_path_close.json"
+    },
+    {
+      "scenario": "clarity_block_before_signature",
+      "passed": true,
+      "assertions": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_clarity_block_before_signature.json"
+    },
+    {
+      "scenario": "provider_counter_negotiation",
+      "passed": true,
+      "assertions": {
+        "total": 9,
+        "passed": 9,
+        "failed": 0
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_provider_counter_negotiation.json"
+    },
+    {
+      "scenario": "automation_followup_for_delayed_client",
+      "passed": true,
+      "assertions": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_automation_followup_for_delayed_client.json"
+    },
+    {
+      "scenario": "post_sign_change_order",
+      "passed": true,
+      "assertions": {
+        "total": 15,
+        "passed": 15,
+        "failed": 0
+      },
+      "report_path": "simlab\\reports\\20260403T090630Z_post_sign_change_order.json"
+    }
+  ],
+  "passed": 5,
+  "failed": 2
+}
