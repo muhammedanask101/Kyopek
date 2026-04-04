@@ -215,6 +215,7 @@ Returns:
 
 ### Settings source
 
+configurable      
 `app/core/settings.py`
 
 This file manually loads `.env` and exposes a cached `Settings` object.

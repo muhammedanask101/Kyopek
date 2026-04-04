@@ -1,0 +1,2093 @@
+{
+  "scenario": "media_malayalam_workspace_mix",
+  "description": "Offline production-shaped Malayalam-heavy waterproofing flow with document, contacts, reaction, voice, provider counter, workspace brief, and signature.",
+  "generated_at": "2026-04-04T03:05:50.586966+00:00",
+  "business": {
+    "business_id": "biz_default",
+    "name": "SimLab Services",
+    "whatsapp_number": "whatsapp:+919300000001",
+    "provider_phone": "whatsapp:+919200000001"
+  },
+  "interfaces": {
+    "session_label": "20260404T030548Z_media_malayalam_workspace_mix",
+    "session_dir": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix",
+    "customer_whatsapp_log": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\customer_whatsapp.jsonl",
+    "provider_whatsapp_log": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\provider_whatsapp.jsonl",
+    "provider_workspace_log": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\provider_workspace.jsonl",
+    "openai_chat_log": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\openai_chat.jsonl",
+    "openai_planner_log": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\openai_planner.jsonl",
+    "openai_response_plan": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\openai_response_plan.json",
+    "media_dir": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\media",
+    "media_index": "simlab\\sessions\\20260404T030548Z_media_malayalam_workspace_mix\\media_index.json"
+  },
+  "assertions": [],
+  "assertion_summary": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0
+  },
+  "steps": [
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "client_media",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "document:waterproofing_scope_note.txt",
+      "payload": {}
+    },
+    {
+      "action": "client_contacts",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "contacts shared",
+      "payload": {}
+    },
+    {
+      "action": "client_reaction",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "\ud83d\udc4d",
+      "payload": {}
+    },
+    {
+      "action": "client_voice",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Surface prep cheythu crack fill cheyyanam. Weather clear aanenkil start cheyyam. 50% advance ok.",
+      "payload": {}
+    },
+    {
+      "action": "scenario_exception",
+      "success": false,
+      "kind": "system_action",
+      "detail": "'SimulationEnvironment' object has no attribute 'wait_for'",
+      "payload": {}
+    }
+  ],
+  "agreements": [
+    {
+      "agreement_id": "agr_4ba46f0a1058",
+      "client_phone": "whatsapp:+919100000001",
+      "state": "draft_created",
+      "current_version": 1,
+      "negotiation_rounds": 0,
+      "updated_at": "2026-04-04T03:05:50.527430+00:00",
+      "signing": {
+        "contract_link": "",
+        "signed_at": null
+      },
+      "contract_readiness": {
+        "ready": false,
+        "score": 0.72,
+        "pending_items": [
+          "Scope is still too short to avoid disagreement."
+        ],
+        "risk_flags": [
+          "Scope is still too short to avoid disagreement."
+        ]
+      },
+      "ambiguity_flags": [
+        "Scope is still too short to avoid disagreement."
+      ],
+      "assumption_flags": [],
+      "evidence_summary": {}
+    }
+  ],
+  "change_orders": [],
+  "workspace": {
+    "summary": {
+      "clients_total": 1,
+      "manual_override_total": 0,
+      "pending_provider_reviews": 0,
+      "pending_change_orders": 0,
+      "active_conversations": 1,
+      "signed_agreements": 0
+    },
+    "conversation": {
+      "client": {
+        "phone": "whatsapp:+919100000001",
+        "last_message": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+        "last_message_role": "assistant",
+        "last_message_at": "2026-04-04T03:05:50.585416+00:00",
+        "last_inbound_at": "2026-04-04T03:05:50.570229+00:00",
+        "last_user_interaction_at": "2026-04-04T03:05:50.570229+00:00",
+        "last_language": "english",
+        "workflow_stage": "draft_created",
+        "current_focus": "clarify",
+        "agreement": {
+          "agreement_id": "agr_4ba46f0a1058",
+          "state": "draft_created",
+          "current_version": 1,
+          "updated_at": "2026-04-04T03:05:50.527430+00:00"
+        },
+        "evidence_summary": {},
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "messages": [
+        {
+          "role": "user",
+          "content": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+          "created_at": "2026-04-04T03:05:50.529324+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.",
+          "created_at": "2026-04-04T03:05:50.529338+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Site scope note for terrace work. Site scope note for terrace work.",
+          "created_at": "2026-04-04T03:05:50.549160+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "created_at": "2026-04-04T03:05:50.549178+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Contact shared",
+          "created_at": "2026-04-04T03:05:50.558674+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "created_at": "2026-04-04T03:05:50.558693+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Reaction received",
+          "created_at": "2026-04-04T03:05:50.567634+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "created_at": "2026-04-04T03:05:50.567653+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Audio received Audio received",
+          "created_at": "2026-04-04T03:05:50.585397+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "created_at": "2026-04-04T03:05:50.585416+00:00"
+        }
+      ],
+      "state": {
+        "workflow": {
+          "name": "agreement_lifecycle",
+          "stage": "draft_created",
+          "required_slots": [
+            "scope",
+            "price",
+            "timeline",
+            "contractor_phone"
+          ],
+          "filled_slots": {
+            "scope": true,
+            "price": true,
+            "timeline": true,
+            "contractor_phone": true
+          },
+          "next_question": ""
+        },
+        "agreement_context": {
+          "agreement_id": "agr_4ba46f0a1058",
+          "client_phone": "whatsapp:+919100000001",
+          "contractor_phone": "whatsapp:+919200000001",
+          "phase": "draft_created",
+          "terms": {
+            "scope_of_work": "Terrace waterproofing venam",
+            "price": 24000.0,
+            "timeline": "4 divasam",
+            "milestones": [],
+            "materials": [
+              "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+            ],
+            "conditions": [
+              "Weather-dependent execution",
+              "50% advance and balance on completion"
+            ],
+            "deliverables": [
+              "Prepared terrace surface with crack filling and waterproof coating"
+            ],
+            "exclusions": [
+              "Structural reconstruction",
+              "Electrical work",
+              "Civil works outside the agreed terrace area"
+            ],
+            "client_responsibilities": [
+              "Provide terrace access and clear movable items before work starts"
+            ],
+            "provider_responsibilities": [
+              "Perform surface prep, crack filling, coating, and final walkthrough"
+            ],
+            "assumptions": [],
+            "payment_terms": [
+              "50% advance and balance on completion"
+            ],
+            "cancellation_terms": [],
+            "warranty": "10 day revisit support for workmanship concerns",
+            "availability_window": "",
+            "validity_window": ""
+          },
+          "updated_at": "2026-04-04T03:05:50.527680+00:00",
+          "state": "draft_created",
+          "contract_context": {
+            "template_version": "default_v1",
+            "agreement_id": "agr_4ba46f0a1058",
+            "version_number": 1,
+            "generated_at": "2026-04-04T03:05:50.526686+00:00",
+            "summary": "Simulated dispute-prevention review completed.",
+            "headline": "Clarify the commercial meaning before signature.",
+            "juristic_lenses": [
+              {
+                "code": "avoid_gharar",
+                "label": "Avoid ambiguity and hidden uncertainty",
+                "inspiration": "Classical juristic concern with gharar and jahalah",
+                "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+              },
+              {
+                "code": "la_darar",
+                "label": "Prevent future harm before it materializes",
+                "inspiration": "The legal maxim la darar wa la dirar",
+                "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+              },
+              {
+                "code": "yaqin_over_shakk",
+                "label": "Replace doubt with explicit certainty",
+                "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+              },
+              {
+                "code": "maqasid_and_consequences",
+                "label": "Judge terms by consequences and preservation of interests",
+                "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+              },
+              {
+                "code": "precise_disagreement_point",
+                "label": "Isolate the exact point of disagreement",
+                "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+              },
+              {
+                "code": "defined_terms_and_intention",
+                "label": "Define terms and intentions precisely",
+                "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+              },
+              {
+                "code": "custom_must_be_named",
+                "label": "Do not rely on custom if it matters but is unstated",
+                "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+              }
+            ],
+            "sections": [
+              {
+                "title": "Agreement Summary",
+                "type": "summary",
+                "body": "SimLab Services will deliver Terrace waterproofing venam for Rs 24000.00 within 4 divasam."
+              },
+              {
+                "title": "Scope Of Work",
+                "type": "clauses",
+                "items": [
+                  "Service to be delivered: Terrace waterproofing venam",
+                  "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                  "Deliverable or completion standard: Prepared terrace surface with crack filling and waterproof coating"
+                ]
+              },
+              {
+                "title": "Price And Commercial Terms",
+                "type": "clauses",
+                "items": [
+                  "Final agreed price: Rs 24000.00",
+                  "The signed version controls the commercial commitment between both parties.",
+                  "Specific commercial condition: Weather-dependent execution",
+                  "Specific commercial condition: 50% advance and balance on completion",
+                  "Payment term: 50% advance and balance on completion"
+                ]
+              },
+              {
+                "title": "Timeline And Delivery",
+                "type": "clauses",
+                "items": [
+                  "Target timeline: 4 divasam",
+                  "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                ]
+              },
+              {
+                "title": "Materials And Inputs",
+                "type": "clauses",
+                "items": [
+                  "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ]
+              },
+              {
+                "title": "Responsibilities And Dependencies",
+                "type": "clauses",
+                "items": [
+                  "Service provider responsibility: Perform surface prep, crack filling, coating, and final walkthrough",
+                  "Client responsibility: Provide terrace access and clear movable items before work starts"
+                ]
+              },
+              {
+                "title": "Explicit Exclusions",
+                "type": "clauses",
+                "items": [
+                  "Excluded unless separately approved: Structural reconstruction",
+                  "Excluded unless separately approved: Electrical work",
+                  "Excluded unless separately approved: Civil works outside the agreed terrace area"
+                ]
+              },
+              {
+                "title": "Warranty And Change Risk",
+                "type": "clauses",
+                "items": [
+                  "Warranty or support commitment: 10 day revisit support for workmanship concerns"
+                ]
+              },
+              {
+                "title": "Change Control And Dispute Prevention",
+                "type": "clauses",
+                "items": [
+                  "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                  "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                  "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                ]
+              },
+              {
+                "title": "Business Policies",
+                "type": "text",
+                "body": "Changes after signature require a formal change order."
+              }
+            ],
+            "amendments": [],
+            "client_brief": {
+              "headline": "Clarify the commercial meaning before signature.",
+              "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+              "key_points": [
+                "Scope: Terrace waterproofing venam",
+                "Price: Rs 24000.00",
+                "Timeline: 4 divasam"
+              ]
+            },
+            "ambiguity_prevention": {
+              "flags": [
+                "Scope is still too short to avoid disagreement."
+              ],
+              "questions": [
+                "What exact work is included and excluded?"
+              ]
+            },
+            "assumption_detection": {
+              "flags": [],
+              "questions": [],
+              "obligations": {
+                "service_provider": [
+                  "Perform surface prep, crack filling, coating, and final walkthrough"
+                ],
+                "client": [
+                  "Provide terrace access and clear movable items before work starts"
+                ],
+                "shared_dependencies": [
+                  "Dependencies affecting price or timeline should be explicit."
+                ],
+                "exclusions": [
+                  "Structural reconstruction",
+                  "Electrical work",
+                  "Civil works outside the agreed terrace area"
+                ]
+              }
+            },
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "engagement_policy": {
+              "followup_allowed": true,
+              "validity_window": "",
+              "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+              "nudge_style": "consultative and specific"
+            },
+            "policy_signals": [],
+            "progression_risk": {
+              "mode": "ask",
+              "score": 0.81,
+              "rationale": "There are still unresolved blockers before safe progression.",
+              "top_questions": [
+                "What exact work is included and excluded?"
+              ],
+              "evidence_gaps": [
+                "Scope is still too short to avoid disagreement.",
+                "Scope is still too short to avoid disagreement."
+              ],
+              "caution_flags": [
+                "Do not move forward until blockers are explicit in writing."
+              ]
+            },
+            "readiness": {
+              "ready": false,
+              "score": 0.72,
+              "pending_items": [
+                "Scope is still too short to avoid disagreement."
+              ],
+              "explained_items": [
+                "The latest approved version should be treated as binding."
+              ],
+              "risk_flags": [
+                "Scope is still too short to avoid disagreement."
+              ],
+              "next_questions": [
+                "What exact work is included and excluded?"
+              ],
+              "last_reviewed_at": "2026-04-04T03:05:50.526686+00:00"
+            }
+          }
+        },
+        "sales_session": {
+          "session_id": "sess_4c3482931048",
+          "status": "active",
+          "current_focus": "clarify",
+          "lead": {
+            "summary": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+            "service_needed": "Terrace waterproofing venam",
+            "budget_signal": "24000.0",
+            "timeline_signal": "4 divasam",
+            "questions": [],
+            "objections": []
+          },
+          "active_agreement_id": "agr_4ba46f0a1058",
+          "active_offer": {
+            "title": "Terrace Waterproofing",
+            "provider_approved": false,
+            "presented_to_client": false,
+            "client_status": "drafted",
+            "terms": {
+              "scope_of_work": "Terrace waterproofing venam",
+              "price": 24000.0,
+              "timeline": "4 divasam",
+              "milestones": [],
+              "materials": [
+                "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+              ],
+              "conditions": [
+                "Weather-dependent execution",
+                "50% advance and balance on completion"
+              ],
+              "deliverables": [
+                "Prepared terrace surface with crack filling and waterproof coating"
+              ],
+              "exclusions": [
+                "Structural reconstruction",
+                "Electrical work",
+                "Civil works outside the agreed terrace area"
+              ],
+              "client_responsibilities": [
+                "Provide terrace access and clear movable items before work starts"
+              ],
+              "provider_responsibilities": [
+                "Perform surface prep, crack filling, coating, and final walkthrough"
+              ],
+              "assumptions": [],
+              "payment_terms": [
+                "50% advance and balance on completion"
+              ],
+              "cancellation_terms": [],
+              "warranty": "10 day revisit support for workmanship concerns",
+              "availability_window": "",
+              "validity_window": ""
+            }
+          },
+          "provider_consultation": {
+            "status": "idle",
+            "reason": "",
+            "awaiting_since": null
+          },
+          "negotiation": {
+            "rounds": 0,
+            "awaiting_party": "",
+            "latest_client_position": "",
+            "latest_provider_position": ""
+          },
+          "contract_review": {
+            "ready_for_signing": false,
+            "score": 0.72,
+            "pending_items": [
+              "Scope is still too short to avoid disagreement."
+            ],
+            "next_questions": [
+              "What exact work is included and excluded?"
+            ],
+            "headline": "Clarify the commercial meaning before signature.",
+            "summary": "Simulated dispute-prevention review completed.",
+            "risk_flags": [
+              "Scope is still too short to avoid disagreement."
+            ],
+            "ambiguity_flags": [
+              "Scope is still too short to avoid disagreement."
+            ],
+            "ambiguity_questions": [
+              "What exact work is included and excluded?"
+            ],
+            "assumption_flags": [],
+            "assumption_questions": [],
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "policy_signals": []
+          },
+          "signing": {
+            "contract_terms_url": "",
+            "contract_sent_at": null,
+            "prepared_for_version": 0,
+            "signed_at": null
+          },
+          "meta": {
+            "last_user_role": "customer",
+            "last_user_message": "Audio received Audio received",
+            "last_agent_reply": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?"
+          }
+        },
+        "last_language": "english",
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "agreements": [
+        {
+          "agreement_id": "agr_4ba46f0a1058",
+          "state": "draft_created",
+          "current_version": 1,
+          "updated_at": "2026-04-04T03:05:50.527430+00:00",
+          "contract_ready": false,
+          "contract_summary": "Simulated dispute-prevention review completed.",
+          "contract_link": "",
+          "evidence_summary": {},
+          "evidence_graph": {
+            "agreement_id": "agr_4ba46f0a1058",
+            "state": "draft_created",
+            "nodes": [
+              {
+                "id": "evid_d108e067338d",
+                "type": "draft_created",
+                "title": "Agreement draft agr_4ba46f0a1058",
+                "role": "agent",
+                "created_at": "2026-04-04T03:05:50.527632+00:00"
+              },
+              {
+                "id": "evid_6d66b2e0c6a5",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:50.529447+00:00"
+              },
+              {
+                "id": "evid_8525dfa110ea",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:05:50.543736+00:00"
+              },
+              {
+                "id": "evid_3e53ad42a7f2",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:50.549316+00:00"
+              },
+              {
+                "id": "evid_1869f02d2be3",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:05:50.553564+00:00"
+              },
+              {
+                "id": "evid_37ecfc0d2fd6",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:50.558855+00:00"
+              },
+              {
+                "id": "evid_c0e5dff54f95",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:05:50.561978+00:00"
+              },
+              {
+                "id": "evid_a28089d7fc79",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:50.567842+00:00"
+              },
+              {
+                "id": "evid_3276d4a22871",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:05:50.579386+00:00"
+              },
+              {
+                "id": "evid_f38f9e08f965",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:50.585635+00:00"
+              }
+            ],
+            "edges": [],
+            "summary": {
+              "evidence_entries": 10,
+              "negotiation_events": 0,
+              "change_orders": 0,
+              "unsigned_promise_count": 0
+            },
+            "unsigned_promises": [],
+            "caution_flags": []
+          }
+        }
+      ],
+      "client_intelligence": {
+        "requirements": {},
+        "client_profile": {},
+        "service_provider_cautions": [],
+        "learned_advantages": []
+      },
+      "provider_brief": {
+        "generated_at": "2026-04-04T03:05:50.590614+00:00",
+        "client": {
+          "phone": "whatsapp:+919100000001",
+          "language_style": "english",
+          "workflow_stage": "draft_created",
+          "current_focus": "clarify",
+          "responsiveness": "unknown",
+          "negotiation_style": "unknown"
+        },
+        "agreement": {
+          "agreement_id": "agr_4ba46f0a1058",
+          "state": "draft_created",
+          "current_version": 1,
+          "updated_at": "2026-04-04T03:05:50.527430+00:00",
+          "contract_link": ""
+        },
+        "requirements": {
+          "media_context": [
+            "Audio received",
+            "Site scope note for terrace work."
+          ],
+          "service_needed": "Terrace waterproofing venam",
+          "timeline_signal": "4 divasam",
+          "budget_signal": "Rs 24000.00"
+        },
+        "terms": {
+          "scope_of_work": "Terrace waterproofing venam",
+          "price": 24000.0,
+          "timeline": "4 divasam",
+          "milestones": [],
+          "materials": [
+            "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+          ],
+          "conditions": [
+            "Weather-dependent execution",
+            "50% advance and balance on completion"
+          ],
+          "deliverables": [
+            "Prepared terrace surface with crack filling and waterproof coating"
+          ],
+          "exclusions": [
+            "Structural reconstruction",
+            "Electrical work",
+            "Civil works outside the agreed terrace area"
+          ],
+          "client_responsibilities": [
+            "Provide terrace access and clear movable items before work starts"
+          ],
+          "provider_responsibilities": [
+            "Perform surface prep, crack filling, coating, and final walkthrough"
+          ],
+          "assumptions": [],
+          "payment_terms": [
+            "50% advance and balance on completion"
+          ],
+          "cancellation_terms": [],
+          "warranty": "10 day revisit support for workmanship concerns",
+          "availability_window": "",
+          "validity_window": ""
+        },
+        "contract_sections": [
+          {
+            "title": "Agreement Summary",
+            "type": "summary",
+            "body": "SimLab Services will deliver Terrace waterproofing venam for Rs 24000.00 within 4 divasam."
+          },
+          {
+            "title": "Scope Of Work",
+            "type": "clauses",
+            "items": [
+              "Service to be delivered: Terrace waterproofing venam",
+              "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+              "Deliverable or completion standard: Prepared terrace surface with crack filling and waterproof coating"
+            ]
+          },
+          {
+            "title": "Price And Commercial Terms",
+            "type": "clauses",
+            "items": [
+              "Final agreed price: Rs 24000.00",
+              "The signed version controls the commercial commitment between both parties.",
+              "Specific commercial condition: Weather-dependent execution",
+              "Specific commercial condition: 50% advance and balance on completion",
+              "Payment term: 50% advance and balance on completion"
+            ]
+          },
+          {
+            "title": "Timeline And Delivery",
+            "type": "clauses",
+            "items": [
+              "Target timeline: 4 divasam",
+              "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+            ]
+          },
+          {
+            "title": "Materials And Inputs",
+            "type": "clauses",
+            "items": [
+              "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+            ]
+          },
+          {
+            "title": "Responsibilities And Dependencies",
+            "type": "clauses",
+            "items": [
+              "Service provider responsibility: Perform surface prep, crack filling, coating, and final walkthrough",
+              "Client responsibility: Provide terrace access and clear movable items before work starts"
+            ]
+          },
+          {
+            "title": "Explicit Exclusions",
+            "type": "clauses",
+            "items": [
+              "Excluded unless separately approved: Structural reconstruction",
+              "Excluded unless separately approved: Electrical work",
+              "Excluded unless separately approved: Civil works outside the agreed terrace area"
+            ]
+          },
+          {
+            "title": "Warranty And Change Risk",
+            "type": "clauses",
+            "items": [
+              "Warranty or support commitment: 10 day revisit support for workmanship concerns"
+            ]
+          },
+          {
+            "title": "Change Control And Dispute Prevention",
+            "type": "clauses",
+            "items": [
+              "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+              "Only the latest approved contract version and recorded amendments should be treated as binding.",
+              "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+            ]
+          },
+          {
+            "title": "Business Policies",
+            "type": "text",
+            "body": "Changes after signature require a formal change order."
+          }
+        ],
+        "amendments": [],
+        "clarity": {
+          "headline": "Clarify the commercial meaning before signature.",
+          "summary": "Simulated dispute-prevention review completed.",
+          "ready_for_signing": false,
+          "score": 0.72,
+          "pending_items": [
+            "Scope is still too short to avoid disagreement."
+          ],
+          "next_questions": [
+            "What exact work is included and excluded?"
+          ],
+          "ambiguity_flags": [
+            "Scope is still too short to avoid disagreement."
+          ],
+          "ambiguity_questions": [
+            "What exact work is included and excluded?"
+          ],
+          "assumption_flags": [],
+          "assumption_questions": [],
+          "responsibilities": {
+            "service_provider": [
+              "Perform surface prep, crack filling, coating, and final walkthrough"
+            ],
+            "client": [
+              "Provide terrace access and clear movable items before work starts"
+            ],
+            "shared_dependencies": [
+              "Dependencies affecting price or timeline should be explicit."
+            ],
+            "exclusions": [
+              "Structural reconstruction",
+              "Electrical work",
+              "Civil works outside the agreed terrace area"
+            ]
+          },
+          "consent_checklist": [
+            "Provider approved the latest terms.",
+            "Client had a chance to review assumptions and exclusions.",
+            "The latest version captures all agreed changes."
+          ],
+          "policy_signals": [],
+          "progression_risk": {
+            "mode": "ask",
+            "score": 0.81,
+            "rationale": "There are still unresolved blockers before safe progression.",
+            "top_questions": [
+              "What exact work is included and excluded?"
+            ],
+            "evidence_gaps": [
+              "Scope is still too short to avoid disagreement.",
+              "Scope is still too short to avoid disagreement."
+            ],
+            "caution_flags": [
+              "Do not move forward until blockers are explicit in writing."
+            ]
+          }
+        },
+        "evidence": {
+          "summary": {
+            "entries": 0,
+            "unsigned_promise_count": 0,
+            "change_order_count": 0,
+            "media_count": 4
+          },
+          "unsigned_promises": [],
+          "caution_flags": [],
+          "graph_summary": {
+            "evidence_entries": 10,
+            "negotiation_events": 0,
+            "change_orders": 0,
+            "unsigned_promise_count": 0
+          },
+          "media_summaries": [
+            {
+              "label": "Audio received",
+              "kind": "audio",
+              "summary": "Audio received"
+            },
+            {
+              "label": "Reaction received",
+              "kind": "reaction",
+              "summary": "Client reacted to a previous message."
+            },
+            {
+              "label": "Contact shared",
+              "kind": "contact",
+              "summary": "Client shared contact details."
+            },
+            {
+              "label": "Document received",
+              "kind": "document",
+              "summary": "Site scope note for terrace work. Site scope note for terrace work."
+            }
+          ]
+        },
+        "guidance": {
+          "service_provider_cautions": [
+            "Scope is still too short to avoid disagreement.",
+            "Do not move forward until blockers are explicit in writing."
+          ],
+          "learned_advantages": [],
+          "client_profile": {}
+        },
+        "change_orders": []
+      },
+      "media_assets": [
+        {
+          "asset_id": "media_1f2afb971d6d",
+          "kind": "audio",
+          "label": "Audio received",
+          "caption": "",
+          "analysis_summary": "Audio received",
+          "requirements": {},
+          "created_at": "2026-04-04T03:05:50.577619+00:00"
+        },
+        {
+          "asset_id": "media_570810130616",
+          "kind": "reaction",
+          "label": "Reaction received",
+          "caption": "",
+          "analysis_summary": "Client reacted to a previous message.",
+          "requirements": {},
+          "created_at": "2026-04-04T03:05:50.560457+00:00"
+        },
+        {
+          "asset_id": "media_9fa2a6d1d9bd",
+          "kind": "contact",
+          "label": "Contact shared",
+          "caption": "",
+          "analysis_summary": "Client shared contact details.",
+          "requirements": {},
+          "created_at": "2026-04-04T03:05:50.552093+00:00"
+        },
+        {
+          "asset_id": "media_0059c2aa19fb",
+          "kind": "document",
+          "label": "Document received",
+          "caption": "Site scope note for terrace work.",
+          "analysis_summary": "Site scope note for terrace work. Site scope note for terrace work.",
+          "requirements": {},
+          "created_at": "2026-04-04T03:05:50.542105+00:00"
+        }
+      ],
+      "change_orders": []
+    }
+  },
+  "transcript": [
+    {
+      "role": "user",
+      "content": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+      "created_at": "2026-04-04T03:05:50.529324+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.",
+      "created_at": "2026-04-04T03:05:50.529338+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.",
+      "created_at": "2026-04-04T03:05:50.530739+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "Site scope note for terrace work. Site scope note for terrace work.",
+      "created_at": "2026-04-04T03:05:50.549160+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.549178+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.550254+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "Contact shared",
+      "created_at": "2026-04-04T03:05:50.558674+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.558693+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "user",
+      "content": "Reaction received",
+      "created_at": "2026-04-04T03:05:50.567634+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.567653+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "user",
+      "content": "Audio received Audio received",
+      "created_at": "2026-04-04T03:05:50.585397+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.585416+00:00",
+      "source": "chat_history"
+    }
+  ],
+  "outbound_messages": [
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.1",
+      "text": "Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.",
+      "created_at": "2026-04-04T03:05:50.530739+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.2",
+      "text": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+      "created_at": "2026-04-04T03:05:50.550254+00:00"
+    }
+  ],
+  "automation": {
+    "events": [],
+    "log": [],
+    "runs": []
+  },
+  "llm": {
+    "raw_calls": [
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': '', 'stage': '', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': '', 'client_phone': '', 'contractor_phone': "
+      },
+      {
+        "system": "You are a commercial matching engine for a service-sales agent. Choose the best starting offer for this lead from the provided default offers. Return JSON only.",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Pick the best default offer for this lead. Choose the closest commercial starting point, not the cheapest by default.\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_4ba46f0a1058', 'state': 'draft_created', 'current_version': 1, 'negotiation_rounds': 0}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end test"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'draft_created', 'latest_message': '', 'readiness': {'ready': False, 'score': 0.72, 'pending_items': ['Scope is still too short to avoid disagreement.'], 'explained_items': ['The latest approved version should "
+      },
+      {
+        "system": "You are the live WhatsApp sales representative for a service business.\nSound human, commercially sharp, warm, and specific.\nYou are the face of the service provider and should redu",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience_role\": \"customer\", \"requested_style\": \"manglish\", \"latest_user_message\": \"Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.\", \"analysis\": {\"intent\": \"discovery\", \"asks_question\""
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': 'Site scope note for terrace work.', 'language_style': 'english', 'assets': [{'kind': 'document', 'caption': 'Site scope note for terrace work.', 'label': 'Document received', 'transcript': '', 'summary': ''"
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': 'Site scope note for terrace work.', 'language_style': 'english', 'assets': [{'kind': 'document', 'caption': 'Site scope note for terrace work.', 'label': 'Document received', 'transcript': '', 'summary': 'S"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'draft_created', 'required_slots': ['scope', 'price', 'timeline', 'contractor_phone'], 'filled_slots': {'scope': True, 'price': Tru"
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': 'Contact shared', 'language_style': 'english', 'assets': []}"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'draft_created', 'required_slots': ['scope', 'price', 'timeline', 'contractor_phone'], 'filled_slots': {'scope': True, 'price': Tru"
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': 'Reaction received', 'language_style': 'english', 'assets': []}"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'draft_created', 'required_slots': ['scope', 'price', 'timeline', 'contractor_phone'], 'filled_slots': {'scope': True, 'price': Tru"
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': '', 'language_style': 'english', 'assets': [{'kind': 'audio', 'caption': '', 'label': 'Audio received', 'transcript': '', 'summary': '', 'metadata': {}}]}"
+      },
+      {
+        "system": "You are a multimodal service-deal intake analyst.\nExtract client requirements, risk signals, and evidence claims from mixed WhatsApp inputs.\nSupport Malayalam, Manglish, and Englis",
+        "tier": "cheap",
+        "json_mode": true,
+        "user_preview": "{'raw_text': 'Audio received', 'language_style': 'english', 'assets': [{'kind': 'audio', 'caption': '', 'label': 'Audio received', 'transcript': '', 'summary': 'Audio received', 'metadata': {'media_id': 'mid_2e5f8d3d8f5d"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'draft_created', 'required_slots': ['scope', 'price', 'timeline', 'contractor_phone'], 'filled_slots': {'scope': True, 'price': Tru"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'draft_created', 'required_slots': ['scope', 'price', 'timeline', 'contractor_phone'], 'filled_slots': {'scope': True, 'price': Tru"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.', 'Before I move this forward, I need to clarify one point clearly: What exact wor"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.', 'Before I move this forward, I need to clarify one point clearly: What exact wor"
+      }
+    ],
+    "planner_calls": [
+      {
+        "tier": "balanced",
+        "second_pass": false,
+        "user_preview": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi."
+      }
+    ]
+  },
+  "activity": {
+    "events": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi."
+        },
+        "created_at": "2026-04-04T03:05:50.521000+00:00",
+        "_id": "interaction_events_be770e7c5372"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_4ba46f0a1058",
+          "state": "draft_created",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:05:50.525145+00:00",
+        "_id": "interaction_events_66da986dd50c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:50.529636+00:00",
+        "_id": "interaction_events_c83040789631"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "discovery",
+          "reply": "Ith Rs 24000.00 rangeil, 4 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.",
+          "metrics": {
+            "llm_tier": "balanced",
+            "analysis_confidence": 0.96,
+            "uncertainty": 0.07,
+            "steps": 2,
+            "complexity": "normal",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "create_agreement_draft"
+          ]
+        },
+        "created_at": "2026-04-04T03:05:50.529651+00:00",
+        "_id": "interaction_events_e31e44c1099c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Site scope note for terrace work. Site scope note for terrace work."
+        },
+        "created_at": "2026-04-04T03:05:50.547539+00:00",
+        "_id": "interaction_events_653d769a8118"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:50.549490+00:00",
+        "_id": "interaction_events_ae5ffa180f3c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "discovery",
+          "reply": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.673,
+            "uncertainty": 0.287,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": []
+        },
+        "created_at": "2026-04-04T03:05:50.549505+00:00",
+        "_id": "interaction_events_2d2f12cde90d"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Contact shared"
+        },
+        "created_at": "2026-04-04T03:05:50.557356+00:00",
+        "_id": "interaction_events_ce8daeb17c8d"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:50.559014+00:00",
+        "_id": "interaction_events_ec775349a9f6"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "negotiation",
+          "reply": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.556,
+            "uncertainty": 0.404,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": []
+        },
+        "created_at": "2026-04-04T03:05:50.559028+00:00",
+        "_id": "interaction_events_158509c03128"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Reaction received"
+        },
+        "created_at": "2026-04-04T03:05:50.566216+00:00",
+        "_id": "interaction_events_7126e8d6c99f"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:50.568003+00:00",
+        "_id": "interaction_events_074c0f86783c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "negotiation",
+          "reply": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.556,
+            "uncertainty": 0.404,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": []
+        },
+        "created_at": "2026-04-04T03:05:50.568019+00:00",
+        "_id": "interaction_events_819d9c56ffed"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Audio received Audio received"
+        },
+        "created_at": "2026-04-04T03:05:50.583926+00:00",
+        "_id": "interaction_events_3c59a5630c41"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:50.585801+00:00",
+        "_id": "interaction_events_751f46a1d123"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "negotiation",
+          "reply": "Before I move this forward, I need to clarify one point clearly: What exact work is included and excluded?",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.56,
+            "uncertainty": 0.4,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": []
+        },
+        "created_at": "2026-04-04T03:05:50.585816+00:00",
+        "_id": "interaction_events_9a1c4789bb3c"
+      }
+    ],
+    "agent_traces": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Audio received Audio received",
+        "analysis": {
+          "intent": "negotiation",
+          "confidence": 0.56,
+          "uncertainty": 0.4
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:50.584680+00:00"
+        },
+        "decisions": [
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [],
+        "reflections": [],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.56,
+          "uncertainty": 0.4,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:50.585876+00:00",
+        "_id": "agent_traces_12387879736e"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Reaction received",
+        "analysis": {
+          "intent": "negotiation",
+          "confidence": 0.556,
+          "uncertainty": 0.404
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:50.566919+00:00"
+        },
+        "decisions": [
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [],
+        "reflections": [],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.556,
+          "uncertainty": 0.404,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:50.568077+00:00",
+        "_id": "agent_traces_3951eec4278e"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Contact shared",
+        "analysis": {
+          "intent": "negotiation",
+          "confidence": 0.556,
+          "uncertainty": 0.404
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:50.557985+00:00"
+        },
+        "decisions": [
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [],
+        "reflections": [],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.556,
+          "uncertainty": 0.404,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:50.559089+00:00",
+        "_id": "agent_traces_f492d77ef5a9"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Site scope note for terrace work. Site scope note for terrace work.",
+        "analysis": {
+          "intent": "discovery",
+          "confidence": 0.673,
+          "uncertainty": 0.287
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:50.548437+00:00"
+        },
+        "decisions": [
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [],
+        "reflections": [],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.673,
+          "uncertainty": 0.287,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:50.549564+00:00",
+        "_id": "agent_traces_9f770e52ee6c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+        "analysis": {
+          "intent": "discovery",
+          "confidence": 0.96,
+          "uncertainty": 0.07
+        },
+        "strategy": {
+          "llm_tier": "balanced",
+          "complexity": "normal"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:50.527830+00:00"
+        },
+        "decisions": [
+          {
+            "action": "create_agreement_draft",
+            "arguments": {
+              "client_phone": "whatsapp:+919100000001",
+              "terms": {
+                "scope_of_work": "Terrace waterproofing venam",
+                "price": 24000.0,
+                "timeline": "4 divasam",
+                "milestones": [],
+                "materials": [],
+                "conditions": [],
+                "deliverables": [],
+                "exclusions": [],
+                "client_responsibilities": [],
+                "provider_responsibilities": [],
+                "assumptions": [],
+                "payment_terms": [],
+                "cancellation_terms": [],
+                "warranty": "",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "raw_message": "Terrace waterproofing venam. Leakage undu. Budget Rs 24000 aanu. 4 divasam mathi.",
+              "created_by": "agent",
+              "contractor_phone": ""
+            },
+            "rationale": "simulated_planner",
+            "confidence": 0.78,
+            "plan_steps": [],
+            "metadata": {
+              "provider": "sim-llm",
+              "model": "sim-planner"
+            }
+          },
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "create_agreement_draft",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_4ba46f0a1058",
+              "state": "draft_created",
+              "version": 1,
+              "terms": {
+                "scope_of_work": "Terrace waterproofing venam",
+                "price": 24000.0,
+                "timeline": "4 divasam",
+                "milestones": [],
+                "materials": [
+                  "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ],
+                "conditions": [
+                  "Weather-dependent execution",
+                  "50% advance and balance on completion"
+                ],
+                "deliverables": [
+                  "Prepared terrace surface with crack filling and waterproof coating"
+                ],
+                "exclusions": [
+                  "Structural reconstruction",
+                  "Electrical work",
+                  "Civil works outside the agreed terrace area"
+                ],
+                "client_responsibilities": [
+                  "Provide terrace access and clear movable items before work starts"
+                ],
+                "provider_responsibilities": [
+                  "Perform surface prep, crack filling, coating, and final walkthrough"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and balance on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "10 day revisit support for workmanship concerns",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "default_offer": {
+                "offer_id": "waterproofing-standard",
+                "title": "Terrace Waterproofing",
+                "summary": "Surface preparation, crack filling, and waterproof coating for terrace leakage issues.",
+                "scope_of_work": "Prepare the terrace surface, fill visible cracks, and apply waterproof coating to the agreed area.",
+                "price": 25500.0,
+                "timeline": "5 days",
+                "conditions": [
+                  "Weather-dependent execution",
+                  "50% advance and balance on completion"
+                ],
+                "milestones": [],
+                "materials": [],
+                "deliverables": [
+                  "Prepared terrace surface with crack filling and waterproof coating"
+                ],
+                "exclusions": [
+                  "Structural reconstruction",
+                  "Electrical work",
+                  "Civil works outside the agreed terrace area"
+                ],
+                "client_responsibilities": [
+                  "Provide terrace access and clear movable items before work starts"
+                ],
+                "provider_responsibilities": [
+                  "Perform surface prep, crack filling, coating, and final walkthrough"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and balance on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "10 day revisit support for workmanship concerns",
+                "availability_window": "",
+                "validity_window": "",
+                "active": true,
+                "match_reason": "Best semantic overlap in the simulated offer matcher.",
+                "match_score": 0.84,
+                "selection_mode": "llm"
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_4ba46f0a1058",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:05:50.526686+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Terrace waterproofing venam for Rs 24000.00 within 4 divasam."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Terrace waterproofing venam",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: Prepared terrace surface with crack filling and waterproof coating"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 24000.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Weather-dependent execution",
+                      "Specific commercial condition: 50% advance and balance on completion",
+                      "Payment term: 50% advance and balance on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: 4 divasam",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Perform surface prep, crack filling, coating, and final walkthrough",
+                      "Client responsibility: Provide terrace access and clear movable items before work starts"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Structural reconstruction",
+                      "Excluded unless separately approved: Electrical work",
+                      "Excluded unless separately approved: Civil works outside the agreed terrace area"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 10 day revisit support for workmanship concerns"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Terrace waterproofing venam",
+                    "Price: Rs 24000.00",
+                    "Timeline: 4 divasam"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [
+                    "Scope is still too short to avoid disagreement."
+                  ],
+                  "questions": [
+                    "What exact work is included and excluded?"
+                  ]
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Perform surface prep, crack filling, coating, and final walkthrough"
+                    ],
+                    "client": [
+                      "Provide terrace access and clear movable items before work starts"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Structural reconstruction",
+                      "Electrical work",
+                      "Civil works outside the agreed terrace area"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "ask",
+                  "score": 0.81,
+                  "rationale": "There are still unresolved blockers before safe progression.",
+                  "top_questions": [
+                    "What exact work is included and excluded?"
+                  ],
+                  "evidence_gaps": [
+                    "Scope is still too short to avoid disagreement.",
+                    "Scope is still too short to avoid disagreement."
+                  ],
+                  "caution_flags": [
+                    "Do not move forward until blockers are explicit in writing."
+                  ]
+                },
+                "readiness": {
+                  "ready": false,
+                  "score": 0.72,
+                  "pending_items": [
+                    "Scope is still too short to avoid disagreement."
+                  ],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [
+                    "Scope is still too short to avoid disagreement."
+                  ],
+                  "next_questions": [
+                    "What exact work is included and excluded?"
+                  ],
+                  "last_reviewed_at": "2026-04-04T03:05:50.526686+00:00"
+                }
+              },
+              "customer_visible": false
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "create_agreement_draft",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.78,
+            "uncertainty": 0.22,
+            "next_hint": "send_to_contractor_for_approval",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "balanced",
+          "analysis_confidence": 0.96,
+          "uncertainty": 0.07,
+          "steps": 2,
+          "complexity": "normal",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:50.529712+00:00",
+        "_id": "agent_traces_6af627cac0ba"
+      }
+    ]
+  },
+  "agentic_assessment": {
+    "level": "high",
+    "summary": "The flow ran without operator tool injection and stayed close to a production interaction pattern.",
+    "total_steps": 6,
+    "manual_interventions": 0,
+    "manual_ratio": 0.0,
+    "production_like_actions": 5,
+    "production_like_ratio": 0.833,
+    "step_kind_counts": {
+      "external_customer": 5,
+      "system_action": 1
+    },
+    "agent_trace_count": 5,
+    "planner_call_count": 1,
+    "llm_call_count": 18,
+    "outbound_message_count": 2
+  },
+  "collection_counts": {
+    "agent_traces": 5,
+    "agreement_versions": 1,
+    "agreements": 1,
+    "automation_events": 0,
+    "automation_log": 0,
+    "automation_runs": 0,
+    "businesses": 1,
+    "change_orders": 0,
+    "chat_history": 10,
+    "conversation_state": 1,
+    "conversation_summaries": 1,
+    "customer_learning": 1,
+    "customer_profiles": 1,
+    "evidence_entries": 19,
+    "interaction_events": 16,
+    "media_assets": 4,
+    "message_dispatch": 2,
+    "negotiation_events": 0,
+    "onboarding_states": 1,
+    "performance_metrics": 27,
+    "sales_sessions": 1,
+    "semantic_memory": 20,
+    "subscriptions": 1,
+    "tool_policy_stats": 1,
+    "webhook_dedupe": 5
+  },
+  "insights": [
+    "The dispute-prevention layer blocked or delayed signature until open items were made explicit."
+  ],
+  "passed": false
+}

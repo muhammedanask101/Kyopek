@@ -1,0 +1,97 @@
+INFO:     127.0.0.1:65497 - "GET /health HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='text' message_id='wamid.client.e71050ef6fb4' body_preview='Chetta, randu room paint cheyyanam. Budget Rs 18000 aanu. 3 divasam timeline venam.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='Chetta, randu room paint cheyyanam. Budget Rs 18000 aanu. 3 divasam timeline venam.' workflow='' goal=''
+[agent.controller] context_built phone='whatsapp:+919100000001' style='manglish' segment='new' semantic_count=0 history_count=0 memory_mode='full' pre_intent='discovery' pre_tier='balanced'
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='discovery' steps=6 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='discovery' reply_preview='Ith Rs 18000.00 rangeil, 3 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.' tools=['create_agreement_draft', 'create_agreement_draft', 'create_agreement_draft', 'create_agreement_draft', 'create_agreement_draft', 'create_agreement_draft'] steps=6 llm_tier='balanced'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='discovery' uncertainty=0.07 goal_status='active'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='Ith Rs 18000.00 rangeil, 3 divasam timelineil prepare cheyyam. Commit cheyyunnathinu munpu final terms njan confirm cheyyam.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=124 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.3f7c9db779aa'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.3f7c9db779aa'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:65499 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='image' message_id='wamid.client.6fa75908b863' body_preview='Wallil damp undu. Corner crack undu.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='Wallil damp undu. Corner crack undu. Wallil damp undu. Corner crack undu.' workflow='draft_created' goal='deal_progression'
+[agent.controller] context_built phone='whatsapp:+919100000001' style='english' segment=None semantic_count=3 history_count=2 memory_mode='full' pre_intent='discovery' pre_tier='smart'
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='discovery' steps=1 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='discovery' reply_preview='Agreement updated to version 2.' tools=['update_agreement_terms'] steps=1 llm_tier='smart'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='discovery' uncertainty=0.432 goal_status='active'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='Agreement updated to version 2.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=31 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.f9d34ed7b823'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.f9d34ed7b823'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:49152 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='audio' message_id='wamid.client.521c844265bc' body_preview='Paintum labourum include cheyyanam. 50% advance, baki completionil. Ceiling repair venda. 7 day touch-up warranty venam.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='Paintum labourum include cheyyanam. 50% advance, baki completionil. Ceiling repair venda. 7 day touch-up warranty venam. Paintum labourum include cheyyanam. 50% advance, baki completionil. Ceiling repair venda. 7 day touch-up warranty venam' workflow='negotiation' goal='deal_progression'
+[agent.controller] context_built phone='whatsapp:+919100000001' style='manglish' segment=None semantic_count=4 history_count=4 memory_mode='full' pre_intent='discovery' pre_tier='smart'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919200000001' from_number='whatsapp:+919300000001' body_preview='Client update for agr_3f721d12af82: Paintum labourum include cheyyanam. 50% advance, baki completionil. Ceiling repair venda. 7 day touch-up warranty venam. Paintum labourum include cheyyanam. 50% advance, baki completionil. Ceiling repair ' debug_mode=False
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='discovery' steps=1 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='discovery' reply_preview='I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.' tools=['record_negotiation_event'] steps=1 llm_tier='smart'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='discovery' uncertainty=0.329 goal_status='active'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=91 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.5f8c1d21101a'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.5f8c1d21101a'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:49163 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='document' message_id='wamid.client.f02d3a416c0e' body_preview='Previous estimate note.'
+[route.whatsapp] webhook_non_actionable_media_ignored sender='whatsapp:+919100000001' business_id='biz_default' message_type='document'
+INFO:     127.0.0.1:49174 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='location' message_id='wamid.client.b416524f1ecd' body_preview='Location shared'
+[route.whatsapp] webhook_non_actionable_media_ignored sender='whatsapp:+919100000001' business_id='biz_default' message_type='location'
+INFO:     127.0.0.1:49180 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49183 - "POST /api/auth/login HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49184 - "GET /api/business/clients/whatsapp%3A%2B919100000001/brief HTTP/1.1" 200 OK
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='I checked that with SimLab Live Services.\nHere\u2019s the approved counteroffer on offer agr_3f721d12af82:\nScope: Paint two rooms and treat the visible damp area with standard prep and two coats.\nPrice: Rs 20500.00\nTimeline: 4 days\nConditions: W' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=870 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.0cf114a12365'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.0cf114a12365'
+INFO:     127.0.0.1:49187 - "POST /api/business/agreements/agr_3f721d12af82/provider-decision HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='text' message_id='wamid.client.39661f09696c' body_preview='YES, damp treatment \u0d15\u0d42\u0d1f\u0d3f include cheythal Rs 20500 ok aanu. 4 day timeline ok. Contract ayakku.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='YES, damp treatment \u0d15\u0d42\u0d1f\u0d3f include cheythal Rs 20500 ok aanu. 4 day timeline ok. Contract ayakku.' workflow='negotiation' goal='deal_progression'
+[agent.controller] context_built phone='whatsapp:+919100000001' style='malayalam' segment=None semantic_count=4 history_count=6 memory_mode='full' pre_intent='negotiation' pre_tier='smart'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview="You're all set to review and sign here: http://127.0.0.1:65473/public/contract/agr_3f721d12af82?token=ywVRFw7hG63fDjdhqUU39a7g0T53wDMf" debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=134 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.4fd05a0a1233'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.4fd05a0a1233'
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='negotiation' steps=1 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='negotiation' reply_preview='The client accepted. I opened the contract review window and digital signature step on the final reviewed version.' tools=['confirm_agreement'] steps=1 llm_tier='smart'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='negotiation' uncertainty=0.312 goal_status='active'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='The client accepted. I opened the contract review window and digital signature step on the final reviewed version.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=114 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.42ecfd0365f9'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.42ecfd0365f9'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:49193 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+INFO:     127.0.0.1:49201 - "GET /api/contracts/agr_3f721d12af82?token=ywVRFw7hG63fDjdhqUU39a7g0T53wDMf HTTP/1.1" 200 OK
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='Your contract has been digitally signed and confirmed. Reference: agr_3f721d12af82.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=83 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.7a639b07e675'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.7a639b07e675'
+INFO:     127.0.0.1:49203 - "POST /api/contracts/agr_3f721d12af82/sign HTTP/1.1" 200 OK
+[route.whatsapp] webhook_received provider='meta' from_number='whatsapp:+919100000001' to_number='whatsapp:+919300000001' message_type='audio' message_id='wamid.client.4e9db5c5c73f' body_preview='After signing, grill painting koodi add cheyyanam. Extra Rs 2500 ok.'
+[agent.controller] incoming_message_start phone='whatsapp:+919100000001' role='customer' business_id='biz_default' message_preview='After signing, grill painting koodi add cheyyanam. Extra Rs 2500 ok. After signing, grill painting koodi add cheyyanam. Extra Rs 2500 ok.' workflow='confirmation_pending' goal='deal_progression'
+[agent.controller] context_built phone='whatsapp:+919100000001' style='english' segment=None semantic_count=4 history_count=6 memory_mode='full' pre_intent='post_agreement' pre_tier='balanced'
+[agent.main] run_complete phone='whatsapp:+919100000001' intent='post_agreement' steps=1 failures=0
+[agent.controller] agent_result phone='whatsapp:+919100000001' intent='post_agreement' reply_preview='I captured that as a formal change request. I\u2019m sending it for provider approval before anything changes in the signed agreement.' tools=['create_change_order'] steps=1 llm_tier='balanced'
+[agent.controller] incoming_message_complete phone='whatsapp:+919100000001' intent='post_agreement' uncertainty=0.07 goal_status='active'
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='I captured that as a formal change request. I\u2019m sending it for provider approval before anything changes in the signed agreement.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=129 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.e57da953c566'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.e57da953c566'
+[route.whatsapp] webhook_complete sender='whatsapp:+919100000001' business_id='biz_default' vendor_send_success=True
+INFO:     127.0.0.1:49207 - "POST /webhook/whatsapp HTTP/1.1" 200 OK
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='Your requested change has been approved. Please review and sign the change order here: http://127.0.0.1:65473/public/change-order/chg_31a8f6f5d52e?token=uDVr4l0nd7TsYZU5w2qBnu4bhjQtv3cI' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=185 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.a7bcceaf7ca4'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.a7bcceaf7ca4'
+[app] unhandled_exception path='/api/business/change-orders/chg_31a8f6f5d52e/decision' error=PydanticSerializationError(Unable to serialize unknown type: <class 'bson.objectid.ObjectId'>)
+INFO:     127.0.0.1:49216 - "POST /api/business/change-orders/chg_31a8f6f5d52e/decision HTTP/1.1" 500 Internal Server Error
+INFO:     127.0.0.1:49219 - "GET /api/contracts/change-orders/chg_31a8f6f5d52e?token=uDVr4l0nd7TsYZU5w2qBnu4bhjQtv3cI HTTP/1.1" 200 OK
+[service_provider] send_whatsapp_message_start provider='meta' to='whatsapp:+919100000001' from_number='whatsapp:+919300000001' body_preview='Your approved change order has been digitally signed and applied. Reference: chg_31a8f6f5d52e.' debug_mode=False
+[messaging.meta] send_request to='whatsapp:+919100000001' body_chars=94 phone_number_id='simlab-phone-id'
+[messaging.meta] send_success to='whatsapp:+919100000001' message_id='wamid.mock.00d3f6c32cd8'
+[service_provider] send_whatsapp_message_complete provider='meta' success=True to='whatsapp:+919100000001' message_id='wamid.mock.00d3f6c32cd8'
+INFO:     127.0.0.1:49221 - "POST /api/contracts/change-orders/chg_31a8f6f5d52e/sign HTTP/1.1" 200 OK

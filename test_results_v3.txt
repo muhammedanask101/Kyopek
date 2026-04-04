@@ -1,69 +1,20 @@
 SimLab Live Test Results v3
-Generated at: 2026-04-03T11:25:54.716479+00:00
+Generated at: 2026-04-04T04:15:16.451666+00:00
 
-Run mode
-- Real application stack was used.
-- Real MongoDB was used.
-- SimLab mocked only external edges: OpenAI-style LLM/audio endpoints and Meta-style WhatsApp/public-signing endpoints.
-- Provider workspace decisions were executed through the real app APIs.
-- Client, provider, media, contract signing, and change-order flows ran end to end.
-
-Overall verdict
-- PASS: 3/3 elaborate live scenarios passed.
-- PASS: 34/34 focused regression and unit tests passed before the final live run.
-- Latest live summary: simlab/reports/live/latest_summary.json
-
-Scenario results
 1. multilingual_media_change_order: PASS
-   Coverage: 114 mock OpenAI calls, 19 customer events, 3 provider workspace events, 5 media assets.
-   Outcome: multilingual lead progressed from mixed text/image/voice/document/location -> provider counteroffer -> contract review -> digital signature -> signed change order.
+   Description: Messy multilingual painting lead with image, voice, document, location, provider counteroffer, signature, and post-sign change order.
+   Assertions: 6/6
+   Media assets: 5, OpenAI calls: 100, Automation events: 0
+   Report: simlab\reports\live\simlab_live_20260404T041516Z_multilingual_media_change_order.json
 
 2. messy_plumbing_automation: PASS
-   Coverage: 90 mock OpenAI calls, 14 customer events, 1 provider workspace event, 3 media assets, 1 automation event.
-   Outcome: urgent plumbing lead progressed through noisy client media and voice, provider approval, delayed client, automated follow-up, contract review, digital signature.
+   Description: Urgent plumbing job with provider noise, image and voice clarification, delayed client, automation follow-up, and final signature.
+   Assertions: 2/2
+   Media assets: 3, OpenAI calls: 84, Automation events: 1
+   Report: simlab\reports\live\simlab_live_20260404T041516Z_messy_plumbing_automation.json
 
 3. malayalam_workspace_media_mix: PASS
-   Coverage: 100 mock OpenAI calls, 15 customer events, 2 provider workspace events, 4 media assets.
-   Outcome: Malayalam-heavy waterproofing flow progressed through document/contact/reaction/voice, provider counteroffer, provider brief review, contract review, digital signature.
-
-What SimLab now proves
-- The live harness can run the real system while mocking only external endpoints.
-- Codex-operated mock OpenAI and mock Meta edges are sufficient to exercise the full app path.
-- Provider workspace actions now persist back into the live conversation state, so later customer replies use the correct real workflow context.
-- Rich seeded provider offers now survive normalization, so exclusions, payment terms, deliverables, and responsibilities affect readiness correctly.
-- Signing windows now refresh correctly when terms change, instead of getting stuck on stale prepared versions.
-
-Important fixes made during this cycle
-- Replaced per-run Mongo database churn with a reusable live test DB plus document reset, avoiding Atlas collection-cap exhaustion.
-- Preserved rich default-offer fields in vendor normalization.
-- Hardened multilingual/parsing behavior for Manglish and Malayalam timeline/price phrases.
-- Fixed media persistence for nonstandard WhatsApp media events.
-- Made logging safe for Malayalam and emoji content.
-- Cleared stale signing state when negotiations revise terms.
-- Persisted workspace provider-decision state patches into live conversation state.
-- Propagated mock endpoint env vars into the out-of-process automation cycle.
-
-Residual limitations
-- External behavior is production-shaped, not production-identical: OpenAI and Meta semantics are mocked, not real network services.
-- Media understanding is still simplified. The system can overfit noisy media-derived text such as "Reaction received" or "Location shared" into terms/conditions.
-- Scenario corpus is now meaningfully elaborate, but still finite. This is strong live-system validation, not exhaustive proof.
-- Voice is simulated through transcript-driven audio mocks, not acoustic speech recognition under real noise.
-- Image/document interpretation is controlled by mock adapters and placeholder assets, so real-world visual variance is still underrepresented.
-
-Observed quality issues that still deserve improvement
-- Media-only events can still leak low-value text into contract terms if not filtered aggressively.
-- Some scope extraction remains brittle and can collapse to awkward summaries before provider correction.
-- Change-order extraction still works, but some raw proposal text is noisier than ideal before provider approval normalizes it.
-- The reports are stronger now, but the root summary can still be expanded further with automated diffing of pre-fix vs post-fix failures.
-
-Agentic assessment
-- Agentic level: high, with bounded autonomy.
-- Inference score: 8.6/10.
-- Reasoning: the system autonomously drafted offers, tracked negotiation state, handled provider review, reopened signing on revised terms, triggered follow-up automation, and completed digital signature flows without manual patching during the final run.
-- Boundaries: provider workspace approval remains a required human/business control point, and external services are mocked by design.
-
-Primary artifacts
-- simlab/reports/live/latest_summary.json
-- simlab/reports/live/simlab_live_20260403T112024Z_multilingual_media_change_order.json
-- simlab/reports/live/simlab_live_20260403T112024Z_messy_plumbing_automation.json
-- simlab/reports/live/simlab_live_20260403T112024Z_malayalam_workspace_media_mix.json
+   Description: Malayalam-heavy waterproofing flow with contact share, reaction, document, voice note, provider counter, workspace brief inspection, and final signature.
+   Assertions: 2/2
+   Media assets: 4, OpenAI calls: 78, Automation events: 0
+   Report: simlab\reports\live\simlab_live_20260404T041516Z_malayalam_workspace_media_mix.json

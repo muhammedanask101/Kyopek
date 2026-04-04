@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection
+from app.services.agent.message_intelligence import is_low_signal_media_kind, is_low_signal_media_summary, is_non_commercial_update_message, sanitize_prompt_fragment
 from app.services.llm import call_llm, safe_parse_json
 
 
@@ -26,6 +27,9 @@ def build_client_requirements_intelligence(phone: str, *, business_id: str = DEF
                 "requirements": (row.get("analysis") or {}).get("requirements", {}),
             }
             for row in media[:8]
+            if not is_low_signal_media_kind(row.get("kind"))
+            and not is_low_signal_media_summary((row.get("analysis") or {}).get("summary") or row.get("caption") or "", kind=row.get("kind"))
+            and not is_non_commercial_update_message((row.get("analysis") or {}).get("summary") or row.get("caption") or "")
         ],
         "agreements": [
             {
@@ -76,7 +80,14 @@ def _fallback_intelligence(*, conversation_state: Dict[str, Any], history: List[
             "budget_signal": str(lead.get("budget_signal") or ""),
             "timeline_signal": str(lead.get("timeline_signal") or ""),
             "scope_notes": [str(item).strip() for item in list(lead.get("qualification_notes") or []) if str(item).strip()][:6],
-            "media_context": [str((row.get("analysis") or {}).get("summary") or row.get("caption") or "").strip() for row in media[:4] if str((row.get("analysis") or {}).get("summary") or row.get("caption") or "").strip()],
+            "media_context": [
+                sanitize_prompt_fragment((row.get("analysis") or {}).get("summary") or row.get("caption") or "", max_length=180)
+                for row in media[:6]
+                if not is_low_signal_media_kind(row.get("kind"))
+                and not is_low_signal_media_summary((row.get("analysis") or {}).get("summary") or row.get("caption") or "", kind=row.get("kind"))
+                and not is_non_commercial_update_message((row.get("analysis") or {}).get("summary") or row.get("caption") or "")
+                and sanitize_prompt_fragment((row.get("analysis") or {}).get("summary") or row.get("caption") or "", max_length=180)
+            ][:4],
         },
         "client_profile": {
             "language_style": str(conversation_state.get("last_language") or "english"),

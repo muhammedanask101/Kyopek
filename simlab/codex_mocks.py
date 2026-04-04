@@ -244,6 +244,22 @@ class CodexMetaProvider(FakeMetaProvider):
             )
         return result
 
+    def download_media(self, media_id: str) -> Dict[str, Any]:
+        if not self.interface_store:
+            return {}
+        media = self.interface_store.get_media(media_id)
+        if not media:
+            return {}
+        path = Path(str(media.get("path") or ""))
+        if not path.exists():
+            return {}
+        return {
+            "media_id": media_id,
+            "content_type": str(media.get("mime_type") or "application/octet-stream"),
+            "data": path.read_bytes(),
+            "metadata": media,
+        }
+
 
 @dataclass
 class CodexLLMService(FakeLLMService):

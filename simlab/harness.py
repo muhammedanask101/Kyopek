@@ -219,6 +219,38 @@ class SimulationEnvironment:
                     "payment_terms": ["Pay on completion"],
                     "active": True,
                 },
+                {
+                    "offer_id": "plumbing-standard",
+                    "title": "Plumbing Repair Visit",
+                    "summary": "Leak inspection, fitting replacement, and functional testing.",
+                    "scope_of_work": "Inspect the plumbing issue, replace the damaged joint or fitting, and test for leaks.",
+                    "price": 4500.0,
+                    "timeline": "1 day",
+                    "conditions": ["Standard visit and normal fittings included"],
+                    "deliverables": ["Leak source repaired and tested for basic flow"],
+                    "client_responsibilities": ["Provide site access during the agreed service window"],
+                    "provider_responsibilities": ["Carry standard plumbing tools and complete leak testing before handover"],
+                    "payment_terms": ["Pay on completion"],
+                    "exclusions": ["Tile work", "Major civil work"],
+                    "warranty": "3 day revisit support for the repaired point",
+                    "active": True,
+                },
+                {
+                    "offer_id": "waterproofing-standard",
+                    "title": "Terrace Waterproofing",
+                    "summary": "Surface preparation, crack filling, and waterproof coating for terrace leakage issues.",
+                    "scope_of_work": "Prepare the terrace surface, fill visible cracks, and apply waterproof coating to the agreed area.",
+                    "price": 25500.0,
+                    "timeline": "5 days",
+                    "conditions": ["Weather-dependent execution", "50% advance and balance on completion"],
+                    "deliverables": ["Prepared terrace surface with crack filling and waterproof coating"],
+                    "client_responsibilities": ["Provide terrace access and clear movable items before work starts"],
+                    "provider_responsibilities": ["Perform surface prep, crack filling, coating, and final walkthrough"],
+                    "payment_terms": ["50% advance and balance on completion"],
+                    "exclusions": ["Structural reconstruction", "Electrical work", "Civil works outside the agreed terrace area"],
+                    "warranty": "10 day revisit support for workmanship concerns",
+                    "active": True,
+                },
             ],
             "broadcast_groups": [],
             "messaging_rate_limit_per_minute": 100,
@@ -271,6 +303,17 @@ class SimulationEnvironment:
         self.assertions.append(AssertionResult(name=name, passed=bool(condition), detail=detail if not condition else ""))
         if not condition:
             raise AssertionError(detail or name)
+
+    def wait_for(self, predicate: Any, description: str, *, timeout_seconds: int = 20, interval_seconds: float = 0.25) -> None:
+        import time
+
+        deadline = time.time() + timeout_seconds
+        while time.time() < deadline:
+            if predicate():
+                self.record_step("wait_for", True, description, kind="system_action")
+                return
+            time.sleep(interval_seconds)
+        self.expect(f"wait_for:{description}", False, f"Timed out waiting for {description}.")
 
     def business_user(self) -> dict[str, Any]:
         return {
@@ -338,6 +381,9 @@ class SimulationEnvironment:
         )
         return response
 
+    def send_client_text(self, text: str, *, customer_phone: str | None = None, message_id_value: str = "") -> Any:
+        return self.send_customer_message(text, customer_phone=customer_phone, message_id=message_id_value)
+
     def send_provider_message(self, text: str, *, provider_phone: str | None = None, message_id: str = "") -> Any:
         phone = provider_phone or self.provider_phone
         self.interface_store.log_provider_whatsapp_event(direction="inbound", phone=phone, text=text, metadata={"message_id": message_id or ""})
@@ -354,6 +400,77 @@ class SimulationEnvironment:
             {"phone": phone},
             kind="external_provider_whatsapp",
         )
+        return response
+
+    def send_provider_text(self, text: str, *, provider_phone: str | None = None, message_id_value: str = "") -> Any:
+        return self.send_provider_message(text, provider_phone=provider_phone, message_id=message_id_value)
+
+    def send_client_voice(self, transcript: str, *, filename: str = "voice-note.ogg") -> Any:
+        attachment = self._register_media_attachment(
+            message_type="audio",
+            filename=filename,
+            content=f"SIMLAB_TRANSCRIPT::{transcript}".encode("utf-8"),
+            caption="",
+            transcript=transcript,
+            source_phone=self.customer_phone,
+        )
+        response = self._dispatch_inbound_message(
+            from_phone=self.customer_phone,
+            text="",
+            message_type="audio",
+            attachment=attachment,
+        )
+        self.record_step("client_voice", getattr(response, "status_code", 200) == 200, transcript, kind="external_customer")
+        return response
+
+    def send_client_media(self, message_type: str, asset_name: str, *, caption: str = "") -> Any:
+        asset_path = Path("simlab") / "assets" / asset_name
+        attachment = self._register_media_attachment(
+            message_type=message_type,
+            filename=asset_path.name,
+            content=asset_path.read_bytes(),
+            caption=caption,
+            transcript="",
+            source_phone=self.customer_phone,
+        )
+        response = self._dispatch_inbound_message(
+            from_phone=self.customer_phone,
+            text="",
+            message_type=message_type,
+            attachment=attachment,
+        )
+        self.record_step("client_media", getattr(response, "status_code", 200) == 200, f"{message_type}:{asset_name}", kind="external_customer")
+        return response
+
+    def send_client_location(self, latitude: float, longitude: float, name: str, address: str) -> Any:
+        attachment = {"latitude": latitude, "longitude": longitude, "name": name, "address": address}
+        response = self._dispatch_inbound_message(
+            from_phone=self.customer_phone,
+            text="",
+            message_type="location",
+            attachment=attachment,
+        )
+        self.record_step("client_location", getattr(response, "status_code", 200) == 200, f"{name} {address}", kind="external_customer")
+        return response
+
+    def send_client_contacts(self, contacts: list[dict[str, Any]]) -> Any:
+        response = self._dispatch_inbound_message(
+            from_phone=self.customer_phone,
+            text="",
+            message_type="contacts",
+            attachment={"contacts": contacts},
+        )
+        self.record_step("client_contacts", getattr(response, "status_code", 200) == 200, "contacts shared", kind="external_customer")
+        return response
+
+    def send_client_reaction(self, emoji: str, reference_message_id: str) -> Any:
+        response = self._dispatch_inbound_message(
+            from_phone=self.customer_phone,
+            text="",
+            message_type="reaction",
+            attachment={"emoji": emoji, "message_id": reference_message_id},
+        )
+        self.record_step("client_reaction", getattr(response, "status_code", 200) == 200, emoji, kind="external_customer")
         return response
 
     def provider_decision(
@@ -430,11 +547,48 @@ class SimulationEnvironment:
             sort=[("updated_at", -1)],
         )
 
+    def latest_agreement(self) -> dict[str, Any] | None:
+        return self.latest_agreement_for()
+
     def latest_change_order(self, agreement_id: str = "") -> dict[str, Any] | None:
         query: dict[str, Any] = {"business_id": self.business_id}
         if agreement_id:
             query["agreement_id"] = agreement_id
         return self.get_collection("change_orders").find_one(query, sort=[("updated_at", -1)])
+
+    def provider_brief(self, phone: str | None = None) -> dict[str, Any]:
+        result = self.modules["app.routes.api_dashboard"].business_client_brief(phone or self.customer_phone, self.business_user())
+        self.record_step("provider_brief", bool(result.get("success")), "workspace brief fetched", kind="external_provider_workspace")
+        return result
+
+    def provider_reviews(self) -> dict[str, Any]:
+        result = self.modules["app.routes.api_dashboard"].business_provider_reviews(self.business_user())
+        self.record_step("provider_reviews", bool(result.get("success")), "provider review list fetched", kind="external_provider_workspace")
+        return result
+
+    def provider_change_order_decision(
+        self,
+        change_order_id: str,
+        *,
+        decision: str,
+        message: str = "",
+        terms: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        payload_cls = self.modules["app.routes.api_dashboard"].ProviderDecisionPayload
+        payload = payload_cls(decision=decision, message=message, terms=terms or None)
+        result = self.modules["app.routes.api_dashboard"].business_change_order_decision(
+            change_order_id,
+            payload,
+            self.business_user(),
+        )
+        self.record_step(
+            "provider_change_order_decision",
+            bool(result.get("success")),
+            decision,
+            {"change_order_id": change_order_id},
+            kind="external_provider_workspace",
+        )
+        return result
 
     def fetch_contract(self, agreement_id: str, token: str | None = None) -> dict[str, Any]:
         agreement = self.get_collection("agreements").find_one({"business_id": self.business_id, "agreement_id": agreement_id}) or {}
@@ -500,6 +654,24 @@ class SimulationEnvironment:
         automation.process_automation_feedback()
         automation.process_notification_retries()
         self.record_step("automation_cycle", True, "automation services executed", kind="scheduled_automation")
+
+    def media_asset_count(self) -> int:
+        return int(self.get_collection("media_assets").count_documents({"business_id": self.business_id, "phone": self.customer_phone}))
+
+    def automation_count(self) -> int:
+        return int(self.get_collection("automation_log").count_documents({"business_id": self.business_id, "phone": self.customer_phone}))
+
+    def age_latest_agreement(self, *, minutes: int) -> None:
+        agreement = self.latest_agreement()
+        if not agreement:
+            self.record_step("age_latest_agreement", False, "No agreement available to age.", kind="test_time_control")
+            return
+        self.age_documents(
+            "agreements",
+            {"business_id": self.business_id, "agreement_id": str(agreement.get("agreement_id") or "")},
+            minutes=minutes,
+            fields=("updated_at",),
+        )
 
     def age_documents(self, collection_name: str, query: dict[str, Any], *, minutes: int = 0, hours: int = 0, days: int = 0, fields: Iterable[str] = ("updated_at",)) -> int:
         delta = timedelta(minutes=minutes, hours=hours, days=days)
@@ -778,6 +950,58 @@ class SimulationEnvironment:
         state["last_contractor_phone"] = str(agreement.get("contractor_phone") or "")
         memory_mod.persist_state(phone, self.business_id, state, "customer")
 
+    def _dispatch_inbound_message(
+        self,
+        *,
+        from_phone: str,
+        text: str,
+        message_type: str,
+        attachment: dict[str, Any] | None = None,
+    ) -> Any:
+        request = SimulatedRequest(
+            method="POST",
+            payload=_make_meta_webhook_payload(
+                from_phone=from_phone,
+                to_phone=self.business_phone,
+                text=text,
+                message_id=_message_id("wamid.sim"),
+                message_type=message_type,
+                attachment=attachment,
+            ),
+            headers={"content-type": "application/json"},
+        )
+        return asyncio.run(self.modules["app.routes.whatsapp"].whatsapp_webhook(request))
+
+    def _register_media_attachment(
+        self,
+        *,
+        message_type: str,
+        filename: str,
+        content: bytes,
+        caption: str,
+        transcript: str,
+        source_phone: str,
+    ) -> dict[str, Any]:
+        media_id = f"mid_{uuid.uuid4().hex[:12]}"
+        mime_type = _guess_media_type(message_type, Path(filename))
+        self.interface_store.register_media(
+            media_id=media_id,
+            mime_type=mime_type,
+            filename=filename,
+            content=content,
+            caption=caption,
+            transcript=transcript,
+            label=f"{message_type.title()} received",
+            source_phone=source_phone,
+        )
+        return {
+            "media_id": media_id,
+            "mime_type": mime_type,
+            "caption": caption,
+            "filename": filename,
+            "voice": bool(message_type == "audio"),
+        }
+
 
 def _json_default(value: Any) -> Any:
     if isinstance(value, datetime):
@@ -793,6 +1017,92 @@ def _iso(value: Any) -> str | None:
     if value in (None, ""):
         return None
     return str(value)
+
+
+def _guess_media_type(message_type: str, path: Path) -> str:
+    suffix = path.suffix.lower()
+    if message_type == "image":
+        return "image/svg+xml" if suffix == ".svg" else "image/png"
+    if message_type == "audio":
+        return "audio/ogg"
+    if message_type == "document":
+        return "text/plain" if suffix in {".txt", ".md"} else "application/pdf"
+    return "application/octet-stream"
+
+
+def _message_id(prefix: str = "wamid.sim") -> str:
+    return f"{prefix}.{uuid.uuid4().hex[:12]}"
+
+
+def _make_meta_webhook_payload(
+    *,
+    from_phone: str,
+    to_phone: str,
+    text: str,
+    message_id: str,
+    message_type: str = "text",
+    profile_name: str = "SimLab User",
+    attachment: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    normalized_from = _meta_recipient(from_phone)
+    normalized_to = _meta_recipient(to_phone)
+    message_payload = {"from": normalized_from, "id": message_id, "type": message_type}
+    attachment_payload = dict(attachment or {})
+    if message_type == "text":
+        message_payload["text"] = {"body": text}
+    elif message_type in {"image", "audio", "video", "document", "sticker"}:
+        message_payload[message_type] = {
+            "id": str(attachment_payload.get("media_id") or ""),
+            "mime_type": str(attachment_payload.get("mime_type") or ""),
+            "caption": str(attachment_payload.get("caption") or text or ""),
+            "filename": str(attachment_payload.get("filename") or ""),
+            "voice": bool(attachment_payload.get("voice", False)),
+        }
+    elif message_type == "location":
+        message_payload["location"] = {
+            "latitude": attachment_payload.get("latitude"),
+            "longitude": attachment_payload.get("longitude"),
+            "name": str(attachment_payload.get("name") or ""),
+            "address": str(attachment_payload.get("address") or ""),
+        }
+    elif message_type == "contacts":
+        message_payload["contacts"] = list(attachment_payload.get("contacts") or [])
+    elif message_type == "reaction":
+        message_payload["reaction"] = {
+            "message_id": str(attachment_payload.get("message_id") or ""),
+            "emoji": str(attachment_payload.get("emoji") or ""),
+        }
+    else:
+        message_payload[message_type] = attachment_payload
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "simlab-entry",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": normalized_to,
+                                "phone_number_id": "simlab-phone-id",
+                            },
+                            "contacts": [{"wa_id": normalized_from, "profile": {"name": profile_name}}],
+                            "messages": [message_payload],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def _meta_recipient(phone: str) -> str:
+    normalized = str(phone or "").strip()
+    if normalized.startswith("whatsapp:"):
+        normalized = normalized.split(":", 1)[1]
+    return normalized.lstrip("+")
 
 
 def _read_nested(document: dict[str, Any], dotted_key: str) -> Any:

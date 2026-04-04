@@ -1,0 +1,41 @@
+{
+  "mid_57c7ade5de39": {
+    "media_id": "mid_57c7ade5de39",
+    "mime_type": "image/svg+xml",
+    "filename": "plumbing_leak.svg",
+    "path": "simlab\\sessions\\20260404T030856Z_media_messy_plumbing_automation\\media\\mid_57c7ade5de39_plumbing_leak.svg",
+    "sha256": "c76cbe7adf38a775a920f3b93ab6e459d9aca190b6a04faefde5bb5cdedab3c5",
+    "size": 653,
+    "caption": "Leak ivide aanu.",
+    "transcript": "",
+    "label": "Image received",
+    "source_phone": "whatsapp:+919100000001",
+    "created_at": "2026-04-04T03:08:58.315074+00:00"
+  },
+  "mid_ae6636aaf8d7": {
+    "media_id": "mid_ae6636aaf8d7",
+    "mime_type": "audio/ogg",
+    "filename": "voice-note.ogg",
+    "path": "simlab\\sessions\\20260404T030856Z_media_messy_plumbing_automation\\media\\mid_ae6636aaf8d7_voice-note.ogg",
+    "sha256": "d3e90b2e717411754a495ec8089b411e9760ac55677b02834315a3241ddfa06d",
+    "size": 133,
+    "caption": "",
+    "transcript": "Pipe joint change cheyyanam. Innu thanne cheythal nannayirikkum. Rs 4500 ok if parts simple aanu. Tile work venda.",
+    "label": "Audio received",
+    "source_phone": "whatsapp:+919100000001",
+    "created_at": "2026-04-04T03:08:58.340129+00:00"
+  },
+  "mid_12f74cf2de6f": {
+    "media_id": "mid_12f74cf2de6f",
+    "mime_type": "text/plain",
+    "filename": "service_history_note.txt",
+    "path": "simlab\\sessions\\20260404T030856Z_media_messy_plumbing_automation\\media\\mid_12f74cf2de6f_service_history_note.txt",
+    "sha256": "527ceccc8f6a723afe3719cc9bc0141d3f3be083aa9543e85d684fb1b9f1feb6",
+    "size": 154,
+    "caption": "Old service note.",
+    "transcript": "",
+    "label": "Document received",
+    "source_phone": "whatsapp:+919100000001",
+    "created_at": "2026-04-04T03:08:58.368667+00:00"
+  }
+}

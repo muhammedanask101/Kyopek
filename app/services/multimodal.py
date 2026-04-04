@@ -4,6 +4,14 @@ import base64
 from typing import Any, Dict, List, Optional
 
 from app.db.mongo import DEFAULT_BUSINESS_ID, generate_id, get_collection, utc_now
+from app.services.agent.message_intelligence import (
+    is_non_commercial_update_message,
+    is_low_signal_media_kind,
+    is_low_signal_media_summary,
+    normalize_text_artifacts,
+    sanitize_prompt_fragment,
+    sanitize_prompt_list,
+)
 from app.services.evidence_graph import record_evidence_entry
 from app.services.llm import call_llm, detect_language_style, safe_parse_json
 from app.services.llm.openai_client import call_openai_audio_transcription, call_openai_multimodal_chat
@@ -22,6 +30,7 @@ def ingest_multimodal_message(
     if not attachments:
         return {
             "normalized_text": raw_text,
+            "actionable": bool(raw_text.strip()),
             "style": detect_language_style(raw_text),
             "attachments": [],
             "requirements": {},
@@ -38,6 +47,14 @@ def ingest_multimodal_message(
         analyzed.append(asset)
     extraction = _extract_multimodal_requirements(raw_text=raw_text, assets=analyzed)
     normalized_text = str(extraction.get("normalized_text") or "").strip() or _fallback_normalized_text(raw_text, analyzed)
+    actionable = _is_actionable_multimodal_update(
+        raw_text=raw_text,
+        normalized_text=normalized_text,
+        assets=analyzed,
+        requirements=dict(extraction.get("requirements") or {}),
+    )
+    if not actionable:
+        normalized_text = ""
     claims = [str(item).strip() for item in list(extraction.get("evidence_claims") or []) if str(item).strip()]
     record_evidence_entry(
         business_id=business_id,
@@ -53,6 +70,7 @@ def ingest_multimodal_message(
     )
     return {
         "normalized_text": normalized_text,
+        "actionable": actionable,
         "style": detect_language_style(" ".join([raw_text, normalized_text])),
         "attachments": analyzed,
         "requirements": dict(extraction.get("requirements") or {}),
@@ -152,7 +170,9 @@ def _analyze_attachment(*, kind: str, attachment: Dict[str, Any], download: Dict
     if kind == "image" and download.get("data"):
         vision = _analyze_image(attachment=attachment, download=download)
         return vision
-    if kind in {"document", "video", "sticker", "location", "contact", "contacts", "reaction"}:
+    if is_low_signal_media_kind(kind):
+        return _deterministic_attachment_analysis(kind=kind, attachment=attachment)
+    if kind in {"document", "video", "sticker"}:
         extraction = _extract_multimodal_requirements(raw_text=str(attachment.get("caption") or ""), assets=[attachment])
         summary = str(extraction.get("summary") or attachment.get("label") or f"{kind.title()} received.").strip()
         return {
@@ -165,11 +185,14 @@ def _analyze_attachment(*, kind: str, attachment: Dict[str, Any], download: Dict
 
 
 def _transcribe_audio(*, attachment: Dict[str, Any], download: Dict[str, Any]) -> str:
+    data = bytes(download.get("data") or b"")
+    if data.startswith(b"SIMLAB_TRANSCRIPT::"):
+        return data.split(b"SIMLAB_TRANSCRIPT::", 1)[1].decode("utf-8", errors="ignore").strip()
     try:
         payload = call_openai_audio_transcription(
             filename=str(attachment.get("filename") or "voice-note.ogg"),
             content_type=str(download.get("content_type") or attachment.get("mime_type") or "audio/ogg"),
-            data=bytes(download.get("data") or b""),
+            data=data,
             prompt="Transcribe the client's service request faithfully. Preserve Malayalam, Manglish, and English wording naturally.",
         )
         return str(payload.get("text") or "").strip()
@@ -224,20 +247,44 @@ def _analyze_image(*, attachment: Dict[str, Any], download: Dict[str, Any]) -> D
 
 
 def _extract_multimodal_requirements(*, raw_text: str, assets: List[Dict[str, Any]]) -> Dict[str, Any]:
-    payload = {
-        "raw_text": str(raw_text or "").strip(),
-        "language_style": detect_language_style(str(raw_text or "") + " " + " ".join(str(item.get("caption") or item.get("label") or "") for item in assets)),
-        "assets": [
+    cleaned_raw_text = sanitize_prompt_fragment(raw_text, max_length=600)
+    payload_assets: List[Dict[str, Any]] = []
+    fallback_descriptions: List[str] = []
+    for item in assets[:6]:
+        kind = str(item.get("kind") or "").strip()
+        summary = sanitize_prompt_fragment((item.get("analysis") or {}).get("summary") or item.get("summary") or "", max_length=220)
+        caption = sanitize_prompt_fragment(item.get("caption") or "", max_length=220)
+        transcript = sanitize_prompt_fragment(item.get("transcript") or "", max_length=280)
+        label = sanitize_prompt_fragment(item.get("label") or "", max_length=120)
+        descriptor = summary or transcript or caption or label
+        if descriptor:
+            fallback_descriptions.append(descriptor)
+        if is_low_signal_media_kind(kind) or is_low_signal_media_summary(descriptor, kind=kind):
+            continue
+        payload_assets.append(
             {
-                "kind": str(item.get("kind") or ""),
-                "caption": str(item.get("caption") or ""),
-                "label": str(item.get("label") or ""),
-                "transcript": str(item.get("transcript") or ""),
-                "summary": str((item.get("analysis") or {}).get("summary") or item.get("summary") or ""),
+                "kind": kind,
+                "caption": caption,
+                "label": label,
+                "transcript": transcript,
+                "summary": summary,
                 "metadata": dict(item.get("metadata") or {}),
             }
-            for item in assets[:6]
-        ],
+        )
+    if not cleaned_raw_text and not payload_assets:
+        normalized = ". ".join(sanitize_prompt_list(fallback_descriptions, limit=3, max_item_length=180)).strip()
+        return {
+            "summary": normalized or "Low-signal WhatsApp activity received.",
+            "normalized_text": normalized or "Client shared non-commercial WhatsApp activity.",
+            "requirements": {},
+            "risk_signals": [],
+            "service_provider_cautions": [],
+            "evidence_claims": [],
+        }
+    payload = {
+        "raw_text": cleaned_raw_text,
+        "language_style": detect_language_style(" ".join(part for part in [cleaned_raw_text, " ".join(item.get("caption") or item.get("label") or "" for item in payload_assets)] if part)),
+        "assets": payload_assets,
     }
     system = (
         "You are a multimodal service-deal intake analyst.\n"
@@ -250,18 +297,14 @@ def _extract_multimodal_requirements(*, raw_text: str, assets: List[Dict[str, An
             [{"role": "system", "content": system}, {"role": "user", "content": str(payload)}],
             json_mode=True,
             temperature=0.15,
-            tier="balanced",
+            tier="cheap",
         )
         parsed = safe_parse_json(raw)
         if isinstance(parsed, dict):
             return parsed
     except Exception:
         pass
-    summary_parts = [str(raw_text or "").strip()]
-    for item in assets:
-        descriptor = str((item.get("analysis") or {}).get("summary") or item.get("summary") or item.get("caption") or item.get("label") or "").strip()
-        if descriptor:
-            summary_parts.append(descriptor)
+    summary_parts = sanitize_prompt_list([cleaned_raw_text, *fallback_descriptions], limit=4, max_item_length=220)
     normalized = ". ".join(part for part in summary_parts if part).strip()
     return {
         "summary": normalized or "Client shared media related to the service request.",
@@ -278,5 +321,94 @@ def _fallback_normalized_text(raw_text: str, assets: List[Dict[str, Any]]) -> st
     for asset in assets:
         kind = str(asset.get("kind") or "media").replace("_", " ")
         summary = str((asset.get("analysis") or {}).get("summary") or asset.get("caption") or asset.get("label") or "").strip()
+        if is_low_signal_media_kind(kind) or is_low_signal_media_summary(summary, kind=kind):
+            continue
         lines.append(f"{kind.title()}: {summary or 'shared by the client.'}")
     return "\n".join(line for line in lines if line).strip()
+
+
+def _is_actionable_multimodal_update(
+    *,
+    raw_text: str,
+    normalized_text: str,
+    assets: List[Dict[str, Any]],
+    requirements: Dict[str, Any],
+) -> bool:
+    if _is_actionable_raw_text(raw_text=raw_text, assets=assets, requirements=requirements):
+        return True
+    if requirements:
+        return True
+    normalized = sanitize_prompt_fragment(normalized_text, max_length=240)
+    if not normalized:
+        return False
+    for asset in assets:
+        kind = str(asset.get("kind") or "").strip().lower()
+        summary = sanitize_prompt_fragment((asset.get("analysis") or {}).get("summary") or asset.get("caption") or asset.get("label") or "", max_length=220)
+        if is_low_signal_media_kind(kind) or is_low_signal_media_summary(summary, kind=kind):
+            continue
+        if kind == "audio" and str((asset.get("analysis") or {}).get("transcript") or "").strip():
+            return True
+        if kind in {"image", "video"} and summary:
+            return True
+    return False
+
+
+def _is_actionable_raw_text(*, raw_text: str, assets: List[Dict[str, Any]], requirements: Dict[str, Any]) -> bool:
+    normalized_raw = sanitize_prompt_fragment(raw_text, max_length=240)
+    if not normalized_raw:
+        return False
+    if requirements:
+        return True
+    if _is_placeholder_attachment_text(normalized_raw, assets):
+        return False
+    return True
+
+
+def _is_placeholder_attachment_text(raw_text: str, assets: List[Dict[str, Any]]) -> bool:
+    normalized_raw = normalize_text_artifacts(raw_text).lower().strip()
+    if not normalized_raw:
+        return True
+    if is_non_commercial_update_message(normalized_raw):
+        return True
+    descriptors: set[str] = set()
+    generic_labels = {
+        "audio received",
+        "document received",
+        "image received",
+        "sticker received",
+        "video received",
+    }
+    for asset in assets:
+        analysis = dict(asset.get("analysis") or {})
+        for candidate in (
+            asset.get("label"),
+            asset.get("caption"),
+            analysis.get("summary"),
+            analysis.get("transcript"),
+            asset.get("transcript"),
+        ):
+            normalized = normalize_text_artifacts(candidate).lower().strip()
+            if normalized:
+                descriptors.add(normalized)
+    if normalized_raw in generic_labels:
+        return True
+    if normalized_raw in descriptors and (normalized_raw.endswith(" received") or is_non_commercial_update_message(normalized_raw)):
+        return True
+    return False
+
+
+def _deterministic_attachment_analysis(*, kind: str, attachment: Dict[str, Any]) -> Dict[str, Any]:
+    if kind == "reaction":
+        summary = "Client reacted to a previous message."
+    elif kind == "location":
+        summary = "Client shared a location pin."
+    elif kind in {"contact", "contacts"}:
+        summary = "Client shared contact details."
+    else:
+        summary = str(attachment.get("label") or f"{kind.title()} received.").strip()
+    return {
+        "summary": summary,
+        "requirements": {},
+        "risk_signals": [],
+        "evidence_claims": [],
+    }

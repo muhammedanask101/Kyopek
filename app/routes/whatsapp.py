@@ -148,6 +148,9 @@ async def whatsapp_webhook(request: Request) -> Response:
         incoming=incoming,
         role=role,
     )
+    if (attachments or message_type != "text") and not bool(multimodal.get("actionable")):
+        _log_whatsapp("webhook_non_actionable_media_ignored", sender=sender, business_id=business.get("business_id"), message_type=message_type)
+        return Response(content="", media_type="text/plain", status_code=200)
     body = str(multimodal.get("normalized_text") or body or "").strip()
     if not body and attachments:
         body = "Client shared media related to the service request."

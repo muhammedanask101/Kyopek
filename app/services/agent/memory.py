@@ -4,6 +4,7 @@ from collections import Counter
 from typing import Any, Dict, List
 
 from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection, utc_now
+from app.services.agent.message_intelligence import is_low_signal_media_kind, is_low_signal_media_summary
 from app.services.agent.learning import get_learning_profile, recent_events, tokenize
 from app.services.agent.prompts import summarize_memory_payload
 from app.services.agent.session import get_sales_session, persist_sales_session, summarize_sales_session
@@ -83,11 +84,17 @@ def build_memory_bundle(phone: str, business_id: str, state: Dict[str, Any], sty
     summary = get_summary(phone, business_id)
     profile = get_customer_profile(phone, business_id)
     learning = get_learning_profile(phone, business_id)
-    events = recent_events(business_id, phone=phone, limit=8)
+    events = recent_events(business_id, phone=phone, limit=6)
     business = get_business_profile(business_id)
-    semantic_rows = retrieve(phone, business_id, query=_semantic_query(state, summary, learning), limit=6)
-    automation_rows = list(get_collection("automation_log").find({"business_id": business_id, "phone": phone}).sort("created_at", -1).limit(4))
+    semantic_rows = retrieve(phone, business_id, query=_semantic_query(state, summary, learning), limit=4)
+    automation_rows = list(get_collection("automation_log").find({"business_id": business_id, "phone": phone}).sort("created_at", -1).limit(3))
     client_intelligence = build_client_requirements_intelligence(phone, business_id=business_id, state=state)
+    media_assets = [
+        asset
+        for asset in list_client_media_assets(business_id, phone, limit=6)
+        if not is_low_signal_media_kind(asset.get("kind"))
+        and not is_low_signal_media_summary(asset.get("analysis_summary") or asset.get("caption") or asset.get("label") or "", kind=asset.get("kind"))
+    ][:4]
     return summarize_memory_payload(history=history[-8:], summary=summary, profile=profile, learning=learning, state=state) | {
         "recent_events": [_serialize_event(row) for row in events],
         "business": {
@@ -105,7 +112,7 @@ def build_memory_bundle(phone: str, business_id: str, state: Dict[str, Any], sty
         "business_insights": generate_insights(business_id)[:3],
         "performance_metrics": get_business_metrics(business_id).get("performance", {}),
         "client_intelligence": client_intelligence,
-        "media_assets": list_client_media_assets(business_id, phone, limit=8),
+        "media_assets": media_assets,
         "goal_tracking": state.get("goal_tracking", {}),
         "feedback": state.get("feedback", {}),
         "sales_session": summarize_sales_session(state.get("sales_session") or {}),

@@ -4,6 +4,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.db.mongo import DEFAULT_BUSINESS_ID, get_collection, parse_datetime, to_iso, utc_now
+from app.services.agent.message_intelligence import is_low_signal_media_kind, is_low_signal_media_summary, is_non_commercial_update_message, sanitize_prompt_fragment
 from app.services.agent.memory import get_state, persist_state
 from app.services.agreement import get_current_version
 from app.services.agent.tools import execute_tool
@@ -196,6 +197,7 @@ def get_workspace_client_brief(
         }
         for row in media_rows[:8]
         if str(row.get("analysis_summary") or row.get("caption") or row.get("label") or "").strip()
+        and not is_non_commercial_update_message(str(row.get("analysis_summary") or row.get("caption") or "").strip())
     ]
     change_order_rows = [
         {
@@ -557,9 +559,18 @@ def _serialize_manual_override(value: Dict[str, Any]) -> dict[str, Any]:
 
 def _merge_brief_requirements(requirements: Dict[str, Any], media_assets: List[Dict[str, Any]], terms: Dict[str, Any]) -> Dict[str, Any]:
     merged = dict(requirements or {})
-    media_context = [str(item).strip() for item in list(merged.get("media_context") or []) if str(item).strip()]
+    media_context = [
+        str(item).strip()
+        for item in list(merged.get("media_context") or [])
+        if str(item).strip() and not is_non_commercial_update_message(str(item).strip())
+    ]
     for asset in media_assets:
-        summary = str(asset.get("analysis_summary") or asset.get("caption") or "").strip()
+        kind = str(asset.get("kind") or "").strip()
+        summary = sanitize_prompt_fragment(asset.get("analysis_summary") or asset.get("caption") or "", max_length=180)
+        if is_low_signal_media_kind(kind) or is_low_signal_media_summary(summary, kind=kind):
+            continue
+        if is_non_commercial_update_message(summary):
+            continue
         if summary and summary not in media_context:
             media_context.append(summary)
     if media_context:

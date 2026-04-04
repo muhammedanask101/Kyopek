@@ -1,0 +1,4 @@
+Previous service history note:
+- Sink leak was temporarily fixed once.
+- Client wants joint replacement if needed.
+- Tile work should stay outside scope.

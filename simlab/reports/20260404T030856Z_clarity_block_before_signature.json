@@ -1,0 +1,3176 @@
+{
+  "scenario": "clarity_block_before_signature",
+  "description": "Vague leads should not go straight to signature; the dispute-prevention layer should force clarification first.",
+  "generated_at": "2026-04-04T03:08:56.855811+00:00",
+  "business": {
+    "business_id": "biz_default",
+    "name": "SimLab Services",
+    "whatsapp_number": "whatsapp:+919300000001",
+    "provider_phone": "whatsapp:+919200000001"
+  },
+  "interfaces": {
+    "session_label": "20260404T030856Z_clarity_block_before_signature",
+    "session_dir": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature",
+    "customer_whatsapp_log": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\customer_whatsapp.jsonl",
+    "provider_whatsapp_log": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\provider_whatsapp.jsonl",
+    "provider_workspace_log": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\provider_workspace.jsonl",
+    "openai_chat_log": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\openai_chat.jsonl",
+    "openai_planner_log": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\openai_planner.jsonl",
+    "openai_response_plan": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\openai_response_plan.json",
+    "media_dir": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\media",
+    "media_index": "simlab\\sessions\\20260404T030856Z_clarity_block_before_signature\\media_index.json"
+  },
+  "assertions": [
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "not_ready_for_signing",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "no_confirmation_pending",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "clarity_progressed",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "assertion_summary": {
+    "total": 8,
+    "passed": 8,
+    "failed": 0
+  },
+  "steps": [
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Need repair work done soon. Please help.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "tool:send_to_contractor_for_approval",
+      "success": true,
+      "kind": "manual_intervention",
+      "detail": "I\u2019m sending this for provider review in the workspace now. I\u2019ll send the confirmed option as soon as it\u2019s approved there.",
+      "payload": {
+        "args": {
+          "agreement_id": "agr_ab086173afa0",
+          "raw_message": "Send this to the service provider for approval."
+        },
+        "role": "customer"
+      }
+    },
+    {
+      "action": "provider_decision",
+      "success": true,
+      "kind": "external_provider_workspace",
+      "detail": "approve",
+      "payload": {
+        "agreement_id": "agr_ab086173afa0"
+      }
+    },
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Yes, go ahead and send me the contract.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "tool:update_agreement_terms",
+      "success": true,
+      "kind": "manual_intervention",
+      "detail": "Agreement updated to version 2.",
+      "payload": {
+        "args": {
+          "agreement_id": "agr_ab086173afa0",
+          "terms": {
+            "scope_of_work": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+            "price": 4500.0,
+            "timeline": "1 day",
+            "payment_terms": [
+              "Pay on completion"
+            ],
+            "exclusions": [
+              "Tile work"
+            ],
+            "client_responsibilities": [
+              "Provide access to the kitchen work area"
+            ]
+          },
+          "raw_message": "Customer clarified the exact scope, timeline, price, exclusions, and responsibilities."
+        },
+        "role": "customer"
+      }
+    },
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Yes, now this is clear. Please send the contract link.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "tool:confirm_agreement",
+      "success": true,
+      "kind": "manual_intervention",
+      "detail": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+      "payload": {
+        "args": {
+          "agreement_id": "agr_ab086173afa0",
+          "confirmation_text": "YES",
+          "raw_message": "Customer confirmed after clarification."
+        },
+        "role": "customer"
+      }
+    }
+  ],
+  "agreements": [
+    {
+      "agreement_id": "agr_ab086173afa0",
+      "client_phone": "whatsapp:+919100000001",
+      "state": "confirmation_pending",
+      "current_version": 3,
+      "negotiation_rounds": 1,
+      "updated_at": "2026-04-04T03:08:56.853011+00:00",
+      "signing": {
+        "contract_link": "http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc",
+        "signed_at": null
+      },
+      "contract_readiness": {
+        "ready": true,
+        "score": 0.92,
+        "pending_items": [],
+        "risk_flags": []
+      },
+      "ambiguity_flags": [],
+      "assumption_flags": [],
+      "evidence_summary": {}
+    }
+  ],
+  "change_orders": [],
+  "workspace": {
+    "summary": {
+      "clients_total": 1,
+      "manual_override_total": 0,
+      "pending_provider_reviews": 0,
+      "pending_change_orders": 0,
+      "active_conversations": 1,
+      "signed_agreements": 0
+    },
+    "conversation": {
+      "client": {
+        "phone": "whatsapp:+919100000001",
+        "last_message": "Agreement updated to version 3.",
+        "last_message_role": "assistant",
+        "last_message_at": "2026-04-04T03:08:56.846643+00:00",
+        "last_inbound_at": "2026-04-04T03:08:56.833379+00:00",
+        "last_user_interaction_at": "2026-04-04T03:08:56.833379+00:00",
+        "last_language": "english",
+        "workflow_stage": "confirmation_pending",
+        "current_focus": "signing",
+        "agreement": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "confirmation_pending",
+          "current_version": 3,
+          "updated_at": "2026-04-04T03:08:56.853011+00:00"
+        },
+        "evidence_summary": {},
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "messages": [
+        {
+          "role": "user",
+          "content": "Need repair work done soon. Please help.",
+          "created_at": "2026-04-04T03:08:56.791010+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "I've got the context on \"Need repair work done soon. Please help.\". I'll keep the deal moving and make the terms explicit before anything closes.",
+          "created_at": "2026-04-04T03:08:56.791025+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Yes, go ahead and send me the contract.",
+          "created_at": "2026-04-04T03:08:56.812433+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Before I open the signing window, I want to make sure the contract is fully clear so there\u2019s no room for dispute later. Clarify the commercial meaning before signature. Please confirm these points first: - Timeline is vague. Ambiguity I still need to remove: - Timeline is vague. First question: What completion window should the contract state?",
+          "created_at": "2026-04-04T03:08:56.812453+00:00"
+        },
+        {
+          "role": "user",
+          "content": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+          "created_at": "2026-04-04T03:08:56.825516+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.",
+          "created_at": "2026-04-04T03:08:56.825535+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Yes, now this is clear. Please send the contract link.",
+          "created_at": "2026-04-04T03:08:56.846623+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "Agreement updated to version 3.",
+          "created_at": "2026-04-04T03:08:56.846643+00:00"
+        }
+      ],
+      "state": {
+        "workflow": {
+          "name": "agreement_lifecycle",
+          "stage": "confirmation_pending",
+          "required_slots": [],
+          "filled_slots": {},
+          "next_question": ""
+        },
+        "agreement_context": {
+          "phase": "confirmation_pending",
+          "updated_at": "2026-04-04T03:08:56.855021+00:00",
+          "state": "confirmation_pending",
+          "contract_context": {
+            "template_version": "default_v1",
+            "agreement_id": "agr_ab086173afa0",
+            "version_number": 3,
+            "generated_at": "2026-04-04T03:08:56.851720+00:00",
+            "summary": "Simulated dispute-prevention review completed.",
+            "headline": "Clarify the commercial meaning before signature.",
+            "juristic_lenses": [
+              {
+                "code": "avoid_gharar",
+                "label": "Avoid ambiguity and hidden uncertainty",
+                "inspiration": "Classical juristic concern with gharar and jahalah",
+                "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+              },
+              {
+                "code": "la_darar",
+                "label": "Prevent future harm before it materializes",
+                "inspiration": "The legal maxim la darar wa la dirar",
+                "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+              },
+              {
+                "code": "yaqin_over_shakk",
+                "label": "Replace doubt with explicit certainty",
+                "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+              },
+              {
+                "code": "maqasid_and_consequences",
+                "label": "Judge terms by consequences and preservation of interests",
+                "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+              },
+              {
+                "code": "precise_disagreement_point",
+                "label": "Isolate the exact point of disagreement",
+                "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+              },
+              {
+                "code": "defined_terms_and_intention",
+                "label": "Define terms and intentions precisely",
+                "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+              },
+              {
+                "code": "custom_must_be_named",
+                "label": "Do not rely on custom if it matters but is unstated",
+                "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+              }
+            ],
+            "sections": [
+              {
+                "title": "Agreement Summary",
+                "type": "summary",
+                "body": "SimLab Services will deliver Repair the kitchen sink leak and replace the damaged pipe joint. for Rs 4500.00 within 1 day."
+              },
+              {
+                "title": "Scope Of Work",
+                "type": "clauses",
+                "items": [
+                  "Service to be delivered: Repair the kitchen sink leak and replace the damaged pipe joint.",
+                  "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                  "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+                ]
+              },
+              {
+                "title": "Price And Commercial Terms",
+                "type": "clauses",
+                "items": [
+                  "Final agreed price: Rs 4500.00",
+                  "The signed version controls the commercial commitment between both parties.",
+                  "Specific commercial condition: Yes, now this is clear",
+                  "Payment term: Pay on completion"
+                ]
+              },
+              {
+                "title": "Timeline And Delivery",
+                "type": "clauses",
+                "items": [
+                  "Target timeline: 1 day",
+                  "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                ]
+              },
+              {
+                "title": "Materials And Inputs",
+                "type": "clauses",
+                "items": [
+                  "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ]
+              },
+              {
+                "title": "Responsibilities And Dependencies",
+                "type": "clauses",
+                "items": [
+                  "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+                  "Client responsibility: Provide access to the kitchen work area"
+                ]
+              },
+              {
+                "title": "Explicit Exclusions",
+                "type": "clauses",
+                "items": [
+                  "Excluded unless separately approved: Tile work"
+                ]
+              },
+              {
+                "title": "Warranty And Change Risk",
+                "type": "clauses",
+                "items": [
+                  "Warranty or support commitment: 3 day revisit support for the repaired point"
+                ]
+              },
+              {
+                "title": "Change Control And Dispute Prevention",
+                "type": "clauses",
+                "items": [
+                  "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                  "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                  "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                ]
+              },
+              {
+                "title": "Negotiated Amendments",
+                "type": "clauses",
+                "items": [
+                  "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area'].",
+                  "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear'].",
+                  "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work'].",
+                  "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint..",
+                  "Timeline updated from To be confirmed to 1 day."
+                ]
+              },
+              {
+                "title": "Business Policies",
+                "type": "text",
+                "body": "Changes after signature require a formal change order."
+              }
+            ],
+            "amendments": [
+              {
+                "field": "client_responsibilities",
+                "from": [
+                  "Provide site access during the agreed service window"
+                ],
+                "to": [
+                  "Provide access to the kitchen work area"
+                ],
+                "summary": "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area']."
+              },
+              {
+                "field": "conditions",
+                "from": [
+                  "Standard visit and normal fittings included"
+                ],
+                "to": [
+                  "Yes, now this is clear"
+                ],
+                "summary": "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear']."
+              },
+              {
+                "field": "exclusions",
+                "from": [
+                  "Tile work",
+                  "Major civil work"
+                ],
+                "to": [
+                  "Tile work"
+                ],
+                "summary": "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work']."
+              },
+              {
+                "field": "scope_of_work",
+                "from": "Need repair work done soon",
+                "to": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+                "summary": "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint.."
+              },
+              {
+                "field": "timeline",
+                "from": "To be confirmed",
+                "to": "1 day",
+                "summary": "Timeline updated from To be confirmed to 1 day."
+              }
+            ],
+            "client_brief": {
+              "headline": "Clarify the commercial meaning before signature.",
+              "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+              "key_points": [
+                "Scope: Repair the kitchen sink leak and replace the damaged pipe joint.",
+                "Price: Rs 4500.00",
+                "Timeline: 1 day"
+              ]
+            },
+            "ambiguity_prevention": {
+              "flags": [],
+              "questions": []
+            },
+            "assumption_detection": {
+              "flags": [],
+              "questions": [],
+              "obligations": {
+                "service_provider": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "client": [
+                  "Provide access to the kitchen work area"
+                ],
+                "shared_dependencies": [
+                  "Dependencies affecting price or timeline should be explicit."
+                ],
+                "exclusions": [
+                  "Tile work"
+                ]
+              }
+            },
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "engagement_policy": {
+              "followup_allowed": true,
+              "validity_window": "",
+              "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+              "nudge_style": "consultative and specific"
+            },
+            "policy_signals": [],
+            "progression_risk": {
+              "mode": "move_forward",
+              "score": 0.24,
+              "rationale": "The deal appears clear enough to continue.",
+              "top_questions": [],
+              "evidence_gaps": [],
+              "caution_flags": []
+            },
+            "readiness": {
+              "ready": true,
+              "score": 0.92,
+              "pending_items": [],
+              "explained_items": [
+                "The latest approved version should be treated as binding."
+              ],
+              "risk_flags": [],
+              "next_questions": [],
+              "last_reviewed_at": "2026-04-04T03:08:56.851720+00:00"
+            }
+          }
+        },
+        "sales_session": {
+          "active_offer": {
+            "client_status": "accepted",
+            "updated_at": "2026-04-04T03:08:56.855024+00:00"
+          },
+          "signing": {
+            "contract_terms_url": "http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc",
+            "contract_sent_at": "2026-04-04T03:08:56.855026+00:00",
+            "prepared_for_version": 3
+          },
+          "contract_review": {
+            "ready_for_signing": true,
+            "score": 0.92,
+            "pending_items": [],
+            "next_questions": [],
+            "risk_flags": [],
+            "ambiguity_flags": [],
+            "ambiguity_questions": [],
+            "assumption_flags": [],
+            "assumption_questions": [],
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "policy_signals": [],
+            "headline": "Clarify the commercial meaning before signature.",
+            "summary": "Simulated dispute-prevention review completed."
+          },
+          "current_focus": "signing",
+          "status": "active"
+        },
+        "last_language": "english",
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "agreements": [
+        {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "confirmation_pending",
+          "current_version": 3,
+          "updated_at": "2026-04-04T03:08:56.853011+00:00",
+          "contract_ready": true,
+          "contract_summary": "Simulated dispute-prevention review completed.",
+          "contract_link": "http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc",
+          "evidence_summary": {},
+          "evidence_graph": {
+            "agreement_id": "agr_ab086173afa0",
+            "state": "confirmation_pending",
+            "nodes": [
+              {
+                "id": "evid_fc40e14df286",
+                "type": "draft_created",
+                "title": "Agreement draft agr_ab086173afa0",
+                "role": "agent",
+                "created_at": "2026-04-04T03:08:56.789448+00:00"
+              },
+              {
+                "id": "evid_b9d859de68d1",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:08:56.791131+00:00"
+              },
+              {
+                "id": "evid_26d8153fd454",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:08:56.804081+00:00"
+              },
+              {
+                "id": "evid_f773e99824b2",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:08:56.812603+00:00"
+              },
+              {
+                "id": "evid_c1597a962b49",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:08:56.816617+00:00"
+              },
+              {
+                "id": "evid_3bd3fb693817",
+                "type": "negotiation_event",
+                "title": "Negotiation event negot_e2e63bd2e6f9",
+                "role": "client",
+                "created_at": "2026-04-04T03:08:56.823597+00:00"
+              },
+              {
+                "id": "evid_99e9ec249c61",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:08:56.825717+00:00"
+              },
+              {
+                "id": "evid_ca2d0cfcf947",
+                "type": "agreement_version",
+                "title": "Agreement version 2",
+                "role": "agent",
+                "created_at": "2026-04-04T03:08:56.832085+00:00"
+              },
+              {
+                "id": "evid_0a599c45523e",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:08:56.834076+00:00"
+              },
+              {
+                "id": "evid_956abfaaad83",
+                "type": "agreement_version",
+                "title": "Agreement version 3",
+                "role": "agent",
+                "created_at": "2026-04-04T03:08:56.845759+00:00"
+              },
+              {
+                "id": "evid_b73b58e64fde",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:08:56.846863+00:00"
+              },
+              {
+                "id": "evid_33356e07954f",
+                "type": "contract_review_opened",
+                "title": "Contract review and signing opened",
+                "role": "agent",
+                "created_at": "2026-04-04T03:08:56.854999+00:00"
+              }
+            ],
+            "edges": [],
+            "summary": {
+              "evidence_entries": 12,
+              "negotiation_events": 1,
+              "change_orders": 0,
+              "unsigned_promise_count": 0
+            },
+            "unsigned_promises": [],
+            "caution_flags": []
+          }
+        }
+      ],
+      "client_intelligence": {
+        "requirements": {},
+        "client_profile": {},
+        "service_provider_cautions": [],
+        "learned_advantages": []
+      },
+      "provider_brief": {
+        "generated_at": "2026-04-04T03:08:56.859206+00:00",
+        "client": {
+          "phone": "whatsapp:+919100000001",
+          "language_style": "english",
+          "workflow_stage": "confirmation_pending",
+          "current_focus": "signing",
+          "responsiveness": "unknown",
+          "negotiation_style": "unknown"
+        },
+        "agreement": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "confirmation_pending",
+          "current_version": 3,
+          "updated_at": "2026-04-04T03:08:56.853011+00:00",
+          "contract_link": "http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc"
+        },
+        "requirements": {
+          "service_needed": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+          "timeline_signal": "1 day",
+          "budget_signal": "Rs 4500.00"
+        },
+        "terms": {
+          "scope_of_work": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+          "price": 4500.0,
+          "timeline": "1 day",
+          "milestones": [],
+          "materials": [
+            "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+          ],
+          "conditions": [
+            "Yes, now this is clear"
+          ],
+          "deliverables": [
+            "Leak source repaired and tested for basic flow"
+          ],
+          "exclusions": [
+            "Tile work"
+          ],
+          "client_responsibilities": [
+            "Provide access to the kitchen work area"
+          ],
+          "provider_responsibilities": [
+            "Carry standard plumbing tools and complete leak testing before handover"
+          ],
+          "assumptions": [],
+          "payment_terms": [
+            "Pay on completion"
+          ],
+          "cancellation_terms": [],
+          "warranty": "3 day revisit support for the repaired point",
+          "availability_window": "",
+          "validity_window": ""
+        },
+        "contract_sections": [
+          {
+            "title": "Agreement Summary",
+            "type": "summary",
+            "body": "SimLab Services will deliver Repair the kitchen sink leak and replace the damaged pipe joint. for Rs 4500.00 within 1 day."
+          },
+          {
+            "title": "Scope Of Work",
+            "type": "clauses",
+            "items": [
+              "Service to be delivered: Repair the kitchen sink leak and replace the damaged pipe joint.",
+              "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+              "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+            ]
+          },
+          {
+            "title": "Price And Commercial Terms",
+            "type": "clauses",
+            "items": [
+              "Final agreed price: Rs 4500.00",
+              "The signed version controls the commercial commitment between both parties.",
+              "Specific commercial condition: Yes, now this is clear",
+              "Payment term: Pay on completion"
+            ]
+          },
+          {
+            "title": "Timeline And Delivery",
+            "type": "clauses",
+            "items": [
+              "Target timeline: 1 day",
+              "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+            ]
+          },
+          {
+            "title": "Materials And Inputs",
+            "type": "clauses",
+            "items": [
+              "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+            ]
+          },
+          {
+            "title": "Responsibilities And Dependencies",
+            "type": "clauses",
+            "items": [
+              "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+              "Client responsibility: Provide access to the kitchen work area"
+            ]
+          },
+          {
+            "title": "Explicit Exclusions",
+            "type": "clauses",
+            "items": [
+              "Excluded unless separately approved: Tile work"
+            ]
+          },
+          {
+            "title": "Warranty And Change Risk",
+            "type": "clauses",
+            "items": [
+              "Warranty or support commitment: 3 day revisit support for the repaired point"
+            ]
+          },
+          {
+            "title": "Change Control And Dispute Prevention",
+            "type": "clauses",
+            "items": [
+              "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+              "Only the latest approved contract version and recorded amendments should be treated as binding.",
+              "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+            ]
+          },
+          {
+            "title": "Negotiated Amendments",
+            "type": "clauses",
+            "items": [
+              "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area'].",
+              "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear'].",
+              "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work'].",
+              "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint..",
+              "Timeline updated from To be confirmed to 1 day."
+            ]
+          },
+          {
+            "title": "Business Policies",
+            "type": "text",
+            "body": "Changes after signature require a formal change order."
+          }
+        ],
+        "amendments": [
+          {
+            "field": "client_responsibilities",
+            "from": [
+              "Provide site access during the agreed service window"
+            ],
+            "to": [
+              "Provide access to the kitchen work area"
+            ],
+            "summary": "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area']."
+          },
+          {
+            "field": "conditions",
+            "from": [
+              "Standard visit and normal fittings included"
+            ],
+            "to": [
+              "Yes, now this is clear"
+            ],
+            "summary": "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear']."
+          },
+          {
+            "field": "exclusions",
+            "from": [
+              "Tile work",
+              "Major civil work"
+            ],
+            "to": [
+              "Tile work"
+            ],
+            "summary": "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work']."
+          },
+          {
+            "field": "scope_of_work",
+            "from": "Need repair work done soon",
+            "to": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+            "summary": "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint.."
+          },
+          {
+            "field": "timeline",
+            "from": "To be confirmed",
+            "to": "1 day",
+            "summary": "Timeline updated from To be confirmed to 1 day."
+          }
+        ],
+        "clarity": {
+          "headline": "Clarify the commercial meaning before signature.",
+          "summary": "Simulated dispute-prevention review completed.",
+          "ready_for_signing": true,
+          "score": 0.92,
+          "pending_items": [],
+          "next_questions": [],
+          "ambiguity_flags": [],
+          "ambiguity_questions": [],
+          "assumption_flags": [],
+          "assumption_questions": [],
+          "responsibilities": {
+            "service_provider": [
+              "Carry standard plumbing tools and complete leak testing before handover"
+            ],
+            "client": [
+              "Provide access to the kitchen work area"
+            ],
+            "shared_dependencies": [
+              "Dependencies affecting price or timeline should be explicit."
+            ],
+            "exclusions": [
+              "Tile work"
+            ]
+          },
+          "consent_checklist": [
+            "Provider approved the latest terms.",
+            "Client had a chance to review assumptions and exclusions.",
+            "The latest version captures all agreed changes."
+          ],
+          "policy_signals": [],
+          "progression_risk": {
+            "mode": "move_forward",
+            "score": 0.24,
+            "rationale": "The deal appears clear enough to continue.",
+            "top_questions": [],
+            "evidence_gaps": [],
+            "caution_flags": []
+          }
+        },
+        "evidence": {
+          "summary": {
+            "entries": 0,
+            "unsigned_promise_count": 0,
+            "change_order_count": 0,
+            "media_count": 0
+          },
+          "unsigned_promises": [],
+          "caution_flags": [],
+          "graph_summary": {
+            "evidence_entries": 12,
+            "negotiation_events": 1,
+            "change_orders": 0,
+            "unsigned_promise_count": 0
+          },
+          "media_summaries": []
+        },
+        "guidance": {
+          "service_provider_cautions": [],
+          "learned_advantages": [],
+          "client_profile": {}
+        },
+        "change_orders": []
+      },
+      "media_assets": [],
+      "change_orders": []
+    }
+  },
+  "transcript": [
+    {
+      "role": "user",
+      "content": "Need repair work done soon. Please help.",
+      "created_at": "2026-04-04T03:08:56.791010+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I've got the context on \"Need repair work done soon. Please help.\". I'll keep the deal moving and make the terms explicit before anything closes.",
+      "created_at": "2026-04-04T03:08:56.791025+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I've got the context on \"Need repair work done soon. Please help.\". I'll keep the deal moving and make the terms explicit before anything closes.",
+      "created_at": "2026-04-04T03:08:56.792327+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "assistant",
+      "content": "Simulated contextual message.",
+      "created_at": "2026-04-04T03:08:56.800368+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "Yes, go ahead and send me the contract.",
+      "created_at": "2026-04-04T03:08:56.812433+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I open the signing window, I want to make sure the contract is fully clear so there\u2019s no room for dispute later. Clarify the commercial meaning before signature. Please confirm these points first: - Timeline is vague. Ambiguity I still need to remove: - Timeline is vague. First question: What completion window should the contract state?",
+      "created_at": "2026-04-04T03:08:56.812453+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Before I open the signing window, I want to make sure the contract is fully clear so there\u2019s no room for dispute later. Clarify the commercial meaning before signature. Please confirm these points first: - Timeline is vague. Ambiguity I still need to remove: - Timeline is vague. First question: What completion window should the contract state?",
+      "created_at": "2026-04-04T03:08:56.813724+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+      "created_at": "2026-04-04T03:08:56.825516+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.",
+      "created_at": "2026-04-04T03:08:56.825535+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.",
+      "created_at": "2026-04-04T03:08:56.826825+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "Yes, now this is clear. Please send the contract link.",
+      "created_at": "2026-04-04T03:08:56.846623+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Agreement updated to version 3.",
+      "created_at": "2026-04-04T03:08:56.846643+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "Agreement updated to version 3.",
+      "created_at": "2026-04-04T03:08:56.848017+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "assistant",
+      "content": "You're all set to review and sign here: http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc",
+      "created_at": "2026-04-04T03:08:56.854653+00:00",
+      "source": "provider_outbound"
+    }
+  ],
+  "outbound_messages": [
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.1",
+      "text": "I've got the context on \"Need repair work done soon. Please help.\". I'll keep the deal moving and make the terms explicit before anything closes.",
+      "created_at": "2026-04-04T03:08:56.792327+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.2",
+      "text": "Simulated contextual message.",
+      "created_at": "2026-04-04T03:08:56.800368+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.3",
+      "text": "Before I open the signing window, I want to make sure the contract is fully clear so there\u2019s no room for dispute later. Clarify the commercial meaning before signature. Please confirm these points first: - Timeline is vague. Ambiguity I still need to remove: - Timeline is vague. First question: What completion window should the contract state?",
+      "created_at": "2026-04-04T03:08:56.813724+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.4",
+      "text": "I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.",
+      "created_at": "2026-04-04T03:08:56.826825+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.5",
+      "text": "Agreement updated to version 3.",
+      "created_at": "2026-04-04T03:08:56.848017+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.6",
+      "text": "You're all set to review and sign here: http://simlab.local/contract/agr_ab086173afa0?token=ng5OhKInKu_bB44ENF9ok6jvKGACtvZc",
+      "created_at": "2026-04-04T03:08:56.854653+00:00"
+    }
+  ],
+  "automation": {
+    "events": [],
+    "log": [],
+    "runs": []
+  },
+  "llm": {
+    "raw_calls": [
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': '', 'stage': '', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': '', 'client_phone': '', 'contractor_phone': "
+      },
+      {
+        "system": "You are a commercial matching engine for a service-sales agent. Choose the best starting offer for this lead from the provided default offers. Return JSON only.",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Pick the best default offer for this lead. Choose the closest commercial starting point, not the cheapest by default.\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'draft_created', 'current_version': 1, 'negotiation_rounds': 0}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end test"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'draft_created', 'latest_message': '', 'readiness': {'ready': False, 'score': 0.72, 'pending_items': ['Timeline is vague.'], 'explained_items': ['The latest approved version should be treated as binding.'], 'ri"
+      },
+      {
+        "system": "You are the live WhatsApp sales representative for a service business.\nSound human, commercially sharp, warm, and specific.\nYou are the face of the service provider and should redu",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience_role\": \"customer\", \"requested_style\": \"english\", \"latest_user_message\": \"Need repair work done soon. Please help.\", \"analysis\": {\"intent\": \"discovery\", \"asks_question\": false, \"asks_pricing\": false, \"counter_o"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"provider\", \"purpose\": \"provider_review\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, doc"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"provider\", \"purpose\": \"provider_review\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, doc"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'contractor_approved', 'current_version': 1, 'negotiation_rounds': 0}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-en"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'contractor_approved', 'latest_message': '', 'readiness': {'ready': False, 'score': 0.72, 'pending_items': ['Timeline is vague.'], 'explained_items': ['The latest approved version should be treated as binding.'"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"client\", \"purpose\": \"present_offer\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, documen"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'contractor_approved', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': 'agr_a"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'contractor_approved', 'current_version': 1, 'negotiation_rounds': 0}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-en"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'contractor_approved', 'latest_message': '', 'readiness': {'ready': False, 'score': 0.72, 'pending_items': ['Timeline is vague.'], 'explained_items': ['The latest approved version should be treated as binding.'"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'contractor_approved', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': 'agr_a"
+      },
+      {
+        "system": "You are a commercial negotiation parser for a service business agent. Extract structured commercial meaning from the message. Return JSON only.",
+        "tier": "smart",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Interpret this commercial negotiation message in a service-sales deal.\", \"sender\": \"client\", \"message\": \"The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"provider\", \"purpose\": \"provider_negotiation\", \"style\": \"english\", \"business\": {\"name\": null, \"description\": null, \"business_logic\": null, \"sales_persona\": null, \"policies\": null, \"contract_terms_url\": null}"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'negotiation', 'current_version': 2, 'negotiation_rounds': 1}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end testin"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'negotiation', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], 'next_qu"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'negotiation', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': 'agr_ab086173a"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'negotiation', 'current_version': 3, 'negotiation_rounds': 1}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end testin"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'negotiation', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], 'next_qu"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_ab086173afa0', 'state': 'negotiation', 'current_version': 3, 'negotiation_rounds': 1}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end testin"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'negotiation', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], 'next_qu"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"client\", \"purpose\": \"signing\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, document clea"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'confirmation_pending', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'phase': 'confirmatio"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['I\\'ve got the context on \"Need repair work done soon. Please help.\". I\\'ll keep the deal moving and make the terms explicit before anything closes.', 'Before I open the signing window, I want to make sure th"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['I\\'ve got the context on \"Need repair work done soon. Please help.\". I\\'ll keep the deal moving and make the terms explicit before anything closes.', 'Before I open the signing window, I want to make sure th"
+      }
+    ],
+    "planner_calls": [
+      {
+        "tier": "balanced",
+        "second_pass": false,
+        "user_preview": "Need repair work done soon. Please help."
+      },
+      {
+        "tier": "balanced",
+        "second_pass": false,
+        "user_preview": "Yes, now this is clear. Please send the contract link."
+      }
+    ]
+  },
+  "activity": {
+    "events": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Need repair work done soon. Please help."
+        },
+        "created_at": "2026-04-04T03:08:56.782996+00:00",
+        "_id": "interaction_events_d567207e44f7"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "draft_created",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:08:56.786944+00:00",
+        "_id": "interaction_events_9ae3c64d339b"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:08:56.791310+00:00",
+        "_id": "interaction_events_f76a175d6791"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "discovery",
+          "reply": "I've got the context on \"Need repair work done soon. Please help.\". I'll keep the deal moving and make the terms explicit before anything closes.",
+          "metrics": {
+            "llm_tier": "balanced",
+            "analysis_confidence": 0.96,
+            "uncertainty": 0.07,
+            "steps": 2,
+            "complexity": "normal",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "create_agreement_draft"
+          ]
+        },
+        "created_at": "2026-04-04T03:08:56.791325+00:00",
+        "_id": "interaction_events_be5a279377d6"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "pending_contractor",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:08:56.794514+00:00",
+        "_id": "interaction_events_9eb25afa4b7d"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "contractor_queue_created",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "expires_at": "2026-04-04T05:08:56.794357+00:00",
+          "provider_review_summary": "Simulated contextual message."
+        },
+        "created_at": "2026-04-04T03:08:56.795235+00:00",
+        "_id": "interaction_events_2d40745cbf6e"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "provider_frontend_review_requested",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "expires_at": "2026-04-04T05:08:56.794357+00:00",
+          "provider_review_summary": "Simulated contextual message."
+        },
+        "created_at": "2026-04-04T03:08:56.795272+00:00",
+        "_id": "interaction_events_d2e28d6c2774"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "contractor_approved",
+          "metadata": {
+            "updated_at": "2026-04-04T03:08:56.796863+00:00"
+          }
+        },
+        "created_at": "2026-04-04T03:08:56.796960+00:00",
+        "_id": "interaction_events_7f3fb143dad5"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919200000001",
+        "kind": "contractor_approved",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0"
+        },
+        "created_at": "2026-04-04T03:08:56.800654+00:00",
+        "_id": "interaction_events_9d08c7b6ee1f"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "workspace_provider_decision",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "decision": "approve",
+          "actor_email": "simlab@example.com",
+          "message": "Approved in principle, but the client needs to confirm exact scope, timeline and exclusions.",
+          "terms": {}
+        },
+        "created_at": "2026-04-04T03:08:56.801332+00:00",
+        "_id": "interaction_events_3ad571cc163c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Yes, go ahead and send me the contract."
+        },
+        "created_at": "2026-04-04T03:08:56.807808+00:00",
+        "_id": "interaction_events_066d44c204c8"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "contract_clarification_requested",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "pending_items": [
+            "Timeline is vague."
+          ],
+          "ambiguity_flags": [
+            "Timeline is vague."
+          ],
+          "assumption_flags": []
+        },
+        "created_at": "2026-04-04T03:08:56.811496+00:00",
+        "_id": "interaction_events_f7731c8ffc65"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:08:56.812800+00:00",
+        "_id": "interaction_events_7168365dfc35"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "agreed",
+          "reply": "Before I open the signing window, I want to make sure the contract is fully clear so there\u2019s no room for dispute later. Clarify the commercial meaning before signature. Please confirm these points first: - Timeline is vague. Ambiguity I still need to remove: - Timeline is vague. First question: What completion window should the contract state?",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.649,
+            "uncertainty": 0.311,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "confirm_agreement"
+          ]
+        },
+        "created_at": "2026-04-04T03:08:56.812816+00:00",
+        "_id": "interaction_events_c432dd232e00"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work."
+        },
+        "created_at": "2026-04-04T03:08:56.820791+00:00",
+        "_id": "interaction_events_19023184af51"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "negotiation",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:08:56.823723+00:00",
+        "_id": "interaction_events_542fb50a5fd3"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919200000001",
+        "kind": "message_template_required",
+        "payload": {
+          "notification_type": "negotiation_update"
+        },
+        "created_at": "2026-04-04T03:08:56.824647+00:00",
+        "_id": "interaction_events_222ee460df74"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "negative",
+          "score": -0.3333
+        },
+        "created_at": "2026-04-04T03:08:56.825908+00:00",
+        "_id": "interaction_events_cf6a0d3e76cc"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "negotiation",
+          "reply": "I\u2019ve shared that with the service provider and I\u2019ll come back with their approved response.",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.908,
+            "uncertainty": 0.122,
+            "steps": 1,
+            "complexity": "multi_step",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "record_negotiation_event"
+          ]
+        },
+        "created_at": "2026-04-04T03:08:56.825923+00:00",
+        "_id": "interaction_events_8ec0e9fe29f6"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "negotiation_change",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "version": 2,
+          "diff": {
+            "client_responsibilities": {
+              "from": [
+                "Provide site access during the agreed service window"
+              ],
+              "to": [
+                "Provide access to the kitchen work area"
+              ]
+            },
+            "exclusions": {
+              "from": [
+                "Tile work",
+                "Major civil work"
+              ],
+              "to": [
+                "Tile work"
+              ]
+            },
+            "scope_of_work": {
+              "from": "Need repair work done soon",
+              "to": "Repair the kitchen sink leak and replace the damaged pipe joint."
+            },
+            "timeline": {
+              "from": "To be confirmed",
+              "to": "1 day"
+            }
+          }
+        },
+        "created_at": "2026-04-04T03:08:56.829150+00:00",
+        "_id": "interaction_events_58d799e02cd1"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "negotiation",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:08:56.829383+00:00",
+        "_id": "interaction_events_cf98bc7a004c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Yes, now this is clear. Please send the contract link."
+        },
+        "created_at": "2026-04-04T03:08:56.838605+00:00",
+        "_id": "interaction_events_11a9d527f59c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "negotiation_change",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "version": 3,
+          "diff": {
+            "conditions": {
+              "from": [
+                "Standard visit and normal fittings included"
+              ],
+              "to": [
+                "Yes, now this is clear"
+              ]
+            }
+          }
+        },
+        "created_at": "2026-04-04T03:08:56.842661+00:00",
+        "_id": "interaction_events_994de68db65e"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "negotiation",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:08:56.842912+00:00",
+        "_id": "interaction_events_cde677ab84cb"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:08:56.847036+00:00",
+        "_id": "interaction_events_e39e9c6642ca"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "confirmation_pending",
+          "reply": "Agreement updated to version 3.",
+          "metrics": {
+            "llm_tier": "balanced",
+            "analysis_confidence": 0.687,
+            "uncertainty": 0.273,
+            "steps": 1,
+            "complexity": "normal",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "sim-llm",
+            "planner_model": "sim-planner",
+            "second_pass_used": false
+          },
+          "tools": [
+            "update_agreement_terms"
+          ]
+        },
+        "created_at": "2026-04-04T03:08:56.847052+00:00",
+        "_id": "interaction_events_a574fe72b736"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_ab086173afa0",
+          "state": "confirmation_pending",
+          "metadata": {
+            "last_confirmation": {
+              "mode": "proof",
+              "message_id": "",
+              "timestamp": "2026-04-04T03:08:56.853006+00:00",
+              "text": "YES",
+              "readiness_score": 0.92
+            }
+          }
+        },
+        "created_at": "2026-04-04T03:08:56.853136+00:00",
+        "_id": "interaction_events_90cbd66b6178"
+      }
+    ],
+    "agent_traces": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Yes, now this is clear. Please send the contract link.",
+        "analysis": {
+          "intent": "confirmation_pending",
+          "confidence": 0.687,
+          "uncertainty": 0.273
+        },
+        "strategy": {
+          "llm_tier": "balanced",
+          "complexity": "normal"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft",
+            "confirm_agreement",
+            "record_negotiation_event",
+            "update_agreement_terms"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:08:56.845913+00:00"
+        },
+        "decisions": [
+          {
+            "action": "update_agreement_terms",
+            "arguments": {
+              "agreement_id": "agr_ab086173afa0",
+              "terms": {
+                "scope_of_work": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+                "price": 4500.0,
+                "timeline": "1 day",
+                "conditions": [
+                  "Yes, now this is clear"
+                ],
+                "exclusions": [
+                  "Tile work"
+                ],
+                "client_responsibilities": [
+                  "Provide access to the kitchen work area"
+                ],
+                "payment_terms": [
+                  "Pay on completion"
+                ],
+                "materials": [
+                  "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ],
+                "deliverables": [
+                  "Leak source repaired and tested for basic flow"
+                ],
+                "provider_responsibilities": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "warranty": "3 day revisit support for the repaired point",
+                "notes": "Yes, now this is clear. Please send the contract link."
+              },
+              "raw_message": "Yes, now this is clear. Please send the contract link."
+            },
+            "rationale": "simulated_planner",
+            "confidence": 0.78,
+            "plan_steps": [],
+            "metadata": {
+              "provider": "sim-llm",
+              "model": "sim-planner"
+            }
+          }
+        ],
+        "tools": [
+          {
+            "tool": "update_agreement_terms",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_ab086173afa0",
+              "version": 3,
+              "terms": {
+                "scope_of_work": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+                "price": 4500.0,
+                "timeline": "1 day",
+                "milestones": [],
+                "materials": [
+                  "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ],
+                "conditions": [
+                  "Yes, now this is clear"
+                ],
+                "deliverables": [
+                  "Leak source repaired and tested for basic flow"
+                ],
+                "exclusions": [
+                  "Tile work"
+                ],
+                "client_responsibilities": [
+                  "Provide access to the kitchen work area"
+                ],
+                "provider_responsibilities": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "Pay on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "3 day revisit support for the repaired point",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "state": "negotiation",
+              "diff": {
+                "conditions": {
+                  "from": [
+                    "Standard visit and normal fittings included"
+                  ],
+                  "to": [
+                    "Yes, now this is clear"
+                  ]
+                }
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_ab086173afa0",
+                "version_number": 3,
+                "generated_at": "2026-04-04T03:08:56.844755+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Repair the kitchen sink leak and replace the damaged pipe joint. for Rs 4500.00 within 1 day."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Repair the kitchen sink leak and replace the damaged pipe joint.",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 4500.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Yes, now this is clear",
+                      "Payment term: Pay on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: 1 day",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+                      "Client responsibility: Provide access to the kitchen work area"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Tile work"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 3 day revisit support for the repaired point"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Negotiated Amendments",
+                    "type": "clauses",
+                    "items": [
+                      "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area'].",
+                      "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear'].",
+                      "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work'].",
+                      "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint..",
+                      "Timeline updated from To be confirmed to 1 day."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [
+                  {
+                    "field": "client_responsibilities",
+                    "from": [
+                      "Provide site access during the agreed service window"
+                    ],
+                    "to": [
+                      "Provide access to the kitchen work area"
+                    ],
+                    "summary": "Client Responsibilities updated from ['Provide site access during the agreed service window'] to ['Provide access to the kitchen work area']."
+                  },
+                  {
+                    "field": "conditions",
+                    "from": [
+                      "Standard visit and normal fittings included"
+                    ],
+                    "to": [
+                      "Yes, now this is clear"
+                    ],
+                    "summary": "Conditions updated from ['Standard visit and normal fittings included'] to ['Yes, now this is clear']."
+                  },
+                  {
+                    "field": "exclusions",
+                    "from": [
+                      "Tile work",
+                      "Major civil work"
+                    ],
+                    "to": [
+                      "Tile work"
+                    ],
+                    "summary": "Exclusions updated from ['Tile work', 'Major civil work'] to ['Tile work']."
+                  },
+                  {
+                    "field": "scope_of_work",
+                    "from": "Need repair work done soon",
+                    "to": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+                    "summary": "Scope Of Work updated from Need repair work done soon to Repair the kitchen sink leak and replace the damaged pipe joint.."
+                  },
+                  {
+                    "field": "timeline",
+                    "from": "To be confirmed",
+                    "to": "1 day",
+                    "summary": "Timeline updated from To be confirmed to 1 day."
+                  }
+                ],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Repair the kitchen sink leak and replace the damaged pipe joint.",
+                    "Price: Rs 4500.00",
+                    "Timeline: 1 day"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [],
+                  "questions": []
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Carry standard plumbing tools and complete leak testing before handover"
+                    ],
+                    "client": [
+                      "Provide access to the kitchen work area"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Tile work"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "move_forward",
+                  "score": 0.24,
+                  "rationale": "The deal appears clear enough to continue.",
+                  "top_questions": [],
+                  "evidence_gaps": [],
+                  "caution_flags": []
+                },
+                "readiness": {
+                  "ready": true,
+                  "score": 0.92,
+                  "pending_items": [],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [],
+                  "next_questions": [],
+                  "last_reviewed_at": "2026-04-04T03:08:56.844755+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "update_agreement_terms",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.78,
+            "uncertainty": 0.22,
+            "next_hint": "negotiate_or_agree",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "balanced",
+          "analysis_confidence": 0.687,
+          "uncertainty": 0.273,
+          "steps": 1,
+          "complexity": "normal",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "sim-llm",
+          "planner_model": "sim-planner",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:08:56.847111+00:00",
+        "_id": "agent_traces_ae67c04e931c"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+        "analysis": {
+          "intent": "negotiation",
+          "confidence": 0.908,
+          "uncertainty": 0.122
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft",
+            "confirm_agreement",
+            "record_negotiation_event"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:08:56.824810+00:00"
+        },
+        "decisions": [
+          {
+            "action": "record_negotiation_event",
+            "arguments": {
+              "agreement_id": "agr_ab086173afa0",
+              "message": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+              "structured_changes": {
+                "notes": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+                "timeline": "1 day",
+                "exclusions": [
+                  "Tile work",
+                  "Major civil work",
+                  "Final price is Rs 4500, timeline is 1 day, and exclude tile work"
+                ]
+              },
+              "sender": "client",
+              "raw_message": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work."
+            },
+            "rationale": "capture_pre_signing_clarification",
+            "confidence": 0.82,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "record_negotiation_event",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_ab086173afa0",
+              "event_id": "negot_e2e63bd2e6f9",
+              "structured_changes": {
+                "notes": "The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+                "timeline": "1 day,",
+                "exclusions": [
+                  "Tile work",
+                  "Major civil work",
+                  "Final price is Rs 4500, timeline is 1 day, and exclude tile work"
+                ],
+                "decision": "counter",
+                "confidence": 0.79
+              },
+              "sender": "client",
+              "state": "negotiation",
+              "relay_message": "Client update for agr_ab086173afa0: The exact work is repairing the kitchen sink leak and replacing the damaged pipe joint. Final price is Rs 4500, timeline is 1 day, and exclude tile work.",
+              "provider_decision": "",
+              "terms": {
+                "scope_of_work": "Need repair work done soon",
+                "price": 4500.0,
+                "timeline": "To be confirmed",
+                "milestones": [],
+                "materials": [
+                  "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ],
+                "conditions": [
+                  "Standard visit and normal fittings included"
+                ],
+                "deliverables": [
+                  "Leak source repaired and tested for basic flow"
+                ],
+                "exclusions": [
+                  "Tile work",
+                  "Major civil work"
+                ],
+                "client_responsibilities": [
+                  "Provide site access during the agreed service window"
+                ],
+                "provider_responsibilities": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "Pay on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "3 day revisit support for the repaired point",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_ab086173afa0",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:08:56.810388+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need repair work done soon for Rs 4500.00 within To be confirmed."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need repair work done soon",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 4500.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Standard visit and normal fittings included",
+                      "Payment term: Pay on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: To be confirmed",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+                      "Client responsibility: Provide site access during the agreed service window"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Tile work",
+                      "Excluded unless separately approved: Major civil work"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 3 day revisit support for the repaired point"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need repair work done soon",
+                    "Price: Rs 4500.00",
+                    "Timeline: To be confirmed"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [
+                    "Timeline is vague."
+                  ],
+                  "questions": [
+                    "What completion window should the contract state?"
+                  ]
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Carry standard plumbing tools and complete leak testing before handover"
+                    ],
+                    "client": [
+                      "Provide site access during the agreed service window"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Tile work",
+                      "Major civil work"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "ask",
+                  "score": 0.81,
+                  "rationale": "There are still unresolved blockers before safe progression.",
+                  "top_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "evidence_gaps": [
+                    "Timeline is vague.",
+                    "Timeline is vague."
+                  ],
+                  "caution_flags": [
+                    "Do not move forward until blockers are explicit in writing."
+                  ]
+                },
+                "readiness": {
+                  "ready": false,
+                  "score": 0.72,
+                  "pending_items": [
+                    "Timeline is vague."
+                  ],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [
+                    "Timeline is vague."
+                  ],
+                  "next_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "last_reviewed_at": "2026-04-04T03:08:56.810388+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "record_negotiation_event",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.82,
+            "uncertainty": 0.18,
+            "next_hint": "negotiate_or_agree",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.908,
+          "uncertainty": 0.122,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:08:56.825983+00:00",
+        "_id": "agent_traces_7af6c54129c3"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Yes, go ahead and send me the contract.",
+        "analysis": {
+          "intent": "agreed",
+          "confidence": 0.649,
+          "uncertainty": 0.311
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "multi_step"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft",
+            "confirm_agreement"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:08:56.811659+00:00"
+        },
+        "decisions": [
+          {
+            "action": "confirm_agreement",
+            "arguments": {
+              "agreement_id": "agr_ab086173afa0",
+              "confirmation_text": "YES",
+              "raw_message": "Yes, go ahead and send me the contract."
+            },
+            "rationale": "client_acceptance_route",
+            "confidence": 0.9,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "confirm_agreement",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_ab086173afa0",
+              "state": "contractor_approved",
+              "ready_for_signing": false,
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_ab086173afa0",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:08:56.810388+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need repair work done soon for Rs 4500.00 within To be confirmed."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need repair work done soon",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 4500.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Standard visit and normal fittings included",
+                      "Payment term: Pay on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: To be confirmed",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+                      "Client responsibility: Provide site access during the agreed service window"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Tile work",
+                      "Excluded unless separately approved: Major civil work"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 3 day revisit support for the repaired point"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need repair work done soon",
+                    "Price: Rs 4500.00",
+                    "Timeline: To be confirmed"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [
+                    "Timeline is vague."
+                  ],
+                  "questions": [
+                    "What completion window should the contract state?"
+                  ]
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Carry standard plumbing tools and complete leak testing before handover"
+                    ],
+                    "client": [
+                      "Provide site access during the agreed service window"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Tile work",
+                      "Major civil work"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "ask",
+                  "score": 0.81,
+                  "rationale": "There are still unresolved blockers before safe progression.",
+                  "top_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "evidence_gaps": [
+                    "Timeline is vague.",
+                    "Timeline is vague."
+                  ],
+                  "caution_flags": [
+                    "Do not move forward until blockers are explicit in writing."
+                  ]
+                },
+                "readiness": {
+                  "ready": false,
+                  "score": 0.72,
+                  "pending_items": [
+                    "Timeline is vague."
+                  ],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [
+                    "Timeline is vague."
+                  ],
+                  "next_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "last_reviewed_at": "2026-04-04T03:08:56.810388+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "confirm_agreement",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.9,
+            "uncertainty": 0.1,
+            "next_hint": "finalize_contract",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.649,
+          "uncertainty": 0.311,
+          "steps": 1,
+          "complexity": "multi_step",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:08:56.812876+00:00",
+        "_id": "agent_traces_b2b9ae856702"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Need repair work done soon. Please help.",
+        "analysis": {
+          "intent": "discovery",
+          "confidence": 0.96,
+          "uncertainty": 0.07
+        },
+        "strategy": {
+          "llm_tier": "balanced",
+          "complexity": "normal"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:08:56.789628+00:00"
+        },
+        "decisions": [
+          {
+            "action": "create_agreement_draft",
+            "arguments": {
+              "client_phone": "whatsapp:+919100000001",
+              "terms": {
+                "scope_of_work": "Need repair work done soon",
+                "price": 0.0,
+                "timeline": "To be confirmed",
+                "milestones": [],
+                "materials": [],
+                "conditions": [],
+                "deliverables": [],
+                "exclusions": [],
+                "client_responsibilities": [],
+                "provider_responsibilities": [],
+                "assumptions": [],
+                "payment_terms": [],
+                "cancellation_terms": [],
+                "warranty": "",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "raw_message": "Need repair work done soon. Please help.",
+              "created_by": "agent",
+              "contractor_phone": ""
+            },
+            "rationale": "simulated_planner",
+            "confidence": 0.78,
+            "plan_steps": [],
+            "metadata": {
+              "provider": "sim-llm",
+              "model": "sim-planner"
+            }
+          },
+          {
+            "action": "respond",
+            "arguments": {},
+            "rationale": "progression_risk_requires_clarification",
+            "confidence": 0.83,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "create_agreement_draft",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_ab086173afa0",
+              "state": "draft_created",
+              "version": 1,
+              "terms": {
+                "scope_of_work": "Need repair work done soon",
+                "price": 4500.0,
+                "timeline": "To be confirmed",
+                "milestones": [],
+                "materials": [
+                  "Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                ],
+                "conditions": [
+                  "Standard visit and normal fittings included"
+                ],
+                "deliverables": [
+                  "Leak source repaired and tested for basic flow"
+                ],
+                "exclusions": [
+                  "Tile work",
+                  "Major civil work"
+                ],
+                "client_responsibilities": [
+                  "Provide site access during the agreed service window"
+                ],
+                "provider_responsibilities": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "Pay on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "3 day revisit support for the repaired point",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "default_offer": {
+                "offer_id": "plumbing-standard",
+                "title": "Plumbing Repair Visit",
+                "summary": "Leak inspection, fitting replacement, and functional testing.",
+                "scope_of_work": "Inspect the plumbing issue, replace the damaged joint or fitting, and test for leaks.",
+                "price": 4500.0,
+                "timeline": "1 day",
+                "conditions": [
+                  "Standard visit and normal fittings included"
+                ],
+                "milestones": [],
+                "materials": [],
+                "deliverables": [
+                  "Leak source repaired and tested for basic flow"
+                ],
+                "exclusions": [
+                  "Tile work",
+                  "Major civil work"
+                ],
+                "client_responsibilities": [
+                  "Provide site access during the agreed service window"
+                ],
+                "provider_responsibilities": [
+                  "Carry standard plumbing tools and complete leak testing before handover"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "Pay on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "3 day revisit support for the repaired point",
+                "availability_window": "",
+                "validity_window": "",
+                "active": true,
+                "match_reason": "Best semantic overlap in the simulated offer matcher.",
+                "match_score": 0.84,
+                "selection_mode": "llm"
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_ab086173afa0",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:08:56.788459+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need repair work done soon for Rs 4500.00 within To be confirmed."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need repair work done soon",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: Leak source repaired and tested for basic flow"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 4500.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Standard visit and normal fittings included",
+                      "Payment term: Pay on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: To be confirmed",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Carry standard plumbing tools and complete leak testing before handover",
+                      "Client responsibility: Provide site access during the agreed service window"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Tile work",
+                      "Excluded unless separately approved: Major civil work"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 3 day revisit support for the repaired point"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need repair work done soon",
+                    "Price: Rs 4500.00",
+                    "Timeline: To be confirmed"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [
+                    "Timeline is vague."
+                  ],
+                  "questions": [
+                    "What completion window should the contract state?"
+                  ]
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Carry standard plumbing tools and complete leak testing before handover"
+                    ],
+                    "client": [
+                      "Provide site access during the agreed service window"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Tile work",
+                      "Major civil work"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "ask",
+                  "score": 0.81,
+                  "rationale": "There are still unresolved blockers before safe progression.",
+                  "top_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "evidence_gaps": [
+                    "Timeline is vague.",
+                    "Timeline is vague."
+                  ],
+                  "caution_flags": [
+                    "Do not move forward until blockers are explicit in writing."
+                  ]
+                },
+                "readiness": {
+                  "ready": false,
+                  "score": 0.72,
+                  "pending_items": [
+                    "Timeline is vague."
+                  ],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [
+                    "Timeline is vague."
+                  ],
+                  "next_questions": [
+                    "What completion window should the contract state?"
+                  ],
+                  "last_reviewed_at": "2026-04-04T03:08:56.788459+00:00"
+                }
+              },
+              "customer_visible": false
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "create_agreement_draft",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.78,
+            "uncertainty": 0.22,
+            "next_hint": "send_to_contractor_for_approval",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "balanced",
+          "analysis_confidence": 0.96,
+          "uncertainty": 0.07,
+          "steps": 2,
+          "complexity": "normal",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:08:56.791385+00:00",
+        "_id": "agent_traces_86b7c8c4490f"
+      }
+    ]
+  },
+  "agentic_assessment": {
+    "level": "low",
+    "summary": "The flow reached its outcome mainly because the harness injected manual tool steps or other non-production control.",
+    "total_steps": 8,
+    "manual_interventions": 3,
+    "manual_ratio": 0.375,
+    "production_like_actions": 5,
+    "production_like_ratio": 0.625,
+    "step_kind_counts": {
+      "external_customer": 4,
+      "manual_intervention": 3,
+      "external_provider_workspace": 1
+    },
+    "agent_trace_count": 4,
+    "planner_call_count": 2,
+    "llm_call_count": 27,
+    "outbound_message_count": 6
+  },
+  "collection_counts": {
+    "agent_traces": 4,
+    "agreement_versions": 3,
+    "agreements": 1,
+    "automation_events": 0,
+    "automation_log": 0,
+    "automation_runs": 0,
+    "businesses": 1,
+    "change_orders": 0,
+    "chat_history": 8,
+    "contractor_queue": 1,
+    "conversation_state": 1,
+    "conversation_summaries": 1,
+    "customer_learning": 2,
+    "customer_profiles": 1,
+    "evidence_entries": 13,
+    "interaction_events": 27,
+    "media_assets": 0,
+    "message_dispatch": 7,
+    "negotiation_events": 1,
+    "onboarding_states": 1,
+    "performance_metrics": 24,
+    "sales_sessions": 1,
+    "semantic_memory": 16,
+    "subscriptions": 1,
+    "tool_policy_stats": 6,
+    "webhook_dedupe": 4
+  },
+  "insights": [
+    "The simulation ran, but the selected scenarios did not produce strong conversion or dispute-prevention signals."
+  ],
+  "passed": true
+}

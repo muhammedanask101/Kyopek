@@ -40,6 +40,65 @@ SERVICE_WORDS = {
     "waterproof",
     "fix",
 }
+SCOPE_HINT_WORDS = SERVICE_WORDS | {
+    "wall",
+    "walls",
+    "room",
+    "rooms",
+    "kitchen",
+    "sink",
+    "leak",
+    "pipe",
+    "joint",
+    "plumbing",
+    "terrace",
+    "waterproofing",
+    "coating",
+    "crack",
+    "filling",
+    "grill",
+    "apartment",
+    "bathroom",
+    "floor",
+    "ceiling",
+    "damp",
+    "treatment",
+    "replace",
+    "replacement",
+    "labour",
+}
+WEAK_SCOPE_PHRASES = {
+    "included",
+    "include",
+    "excluded",
+    "exclude",
+    "approved",
+    "approve",
+    "yes",
+    "ok",
+    "okay",
+    "works",
+    "looks good",
+    "go ahead",
+    "contract",
+    "send contract",
+    "send the contract",
+    "contract ayakku",
+    "please send the contract",
+    "location shared",
+    "reaction received",
+    "contact shared",
+    "contacts shared",
+    "client shared a location pin",
+    "client shared contact details",
+    "client reacted to a previous message",
+    "old service note",
+    "previous estimate note",
+    "estimate note",
+    "service history note",
+    "site scope note",
+    "scope note",
+}
 PRICING_WORDS = {"price", "pricing", "quote", "quotation", "cost", "charges", "rate", "package", "estimate", "budget"}
 CHANGE_WORDS = {"change", "revise", "adjust", "counter", "discount", "lower", "higher", "instead", "include", "exclude", "remove", "add"}
 FOLLOWUP_WORDS = {"later", "tomorrow", "next week", "not now", "get back", "think about", "check with", "circle back"}
@@ -71,6 +130,18 @@ SIGNING_WORDS = {"sign", "signed", "signature", "otp", "contract link", "agreeme
 APPROVAL_WORDS = {"approved", "approve", "go ahead", "looks good", "works", "yes"}
 REJECTION_WORDS = {"not interested", "leave it", "forget it", "drop it", "no thanks", "cancel", "stop", "never mind"}
 
+LOW_SIGNAL_MEDIA_KINDS = {"reaction", "location", "contact", "contacts"}
+LOW_SIGNAL_MEDIA_PHRASES = {
+    "reaction received",
+    "thumbs up",
+    "liked a message",
+    "location shared",
+    "live location shared",
+    "contact shared",
+    "contact card shared",
+    "shared a contact",
+}
+
 LIST_FIELDS = {
     "materials",
     "conditions",
@@ -91,6 +162,62 @@ def normalize_text_artifacts(value: Any) -> str:
     for source, target in _TEXT_REPLACEMENTS.items():
         text = text.replace(source, target)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def is_low_signal_media_kind(kind: Any) -> bool:
+    return normalize_text_artifacts(kind).lower() in LOW_SIGNAL_MEDIA_KINDS
+
+
+def is_low_signal_media_summary(text: Any, *, kind: Any = "") -> bool:
+    if is_low_signal_media_kind(kind):
+        return True
+    normalized = normalize_text_artifacts(text).lower()
+    if not normalized:
+        return True
+    if normalized in LOW_SIGNAL_MEDIA_PHRASES:
+        return True
+    return any(normalized.startswith(prefix) for prefix in LOW_SIGNAL_MEDIA_PHRASES)
+
+
+def sanitize_prompt_fragment(value: Any, *, max_length: int = 320) -> str:
+    text = normalize_text_artifacts(value)
+    if not text:
+        return ""
+    parts = [chunk.strip(" -•") for chunk in re.split(r"(?:\r?\n+|(?<=[.!?])\s+)", text) if chunk.strip(" -•")]
+    unique_parts: List[str] = []
+    seen: set[str] = set()
+    for part in parts:
+        normalized = re.sub(r"\W+", " ", part.lower()).strip()
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        unique_parts.append(part)
+    compact = " ".join(unique_parts) if unique_parts else text
+    words = compact.split()
+    if len(words) >= 12:
+        midpoint = len(words) // 2
+        first_half = " ".join(words[:midpoint]).lower().strip()
+        second_half = " ".join(words[midpoint: midpoint * 2]).lower().strip()
+        if first_half and first_half == second_half:
+            compact = " ".join(words[:midpoint])
+    return compact[:max_length].strip()
+
+
+def sanitize_prompt_list(values: Sequence[Any], *, limit: int = 6, max_item_length: int = 240) -> List[str]:
+    cleaned: List[str] = []
+    seen: set[str] = set()
+    for value in values:
+        fragment = sanitize_prompt_fragment(value, max_length=max_item_length)
+        if not fragment:
+            continue
+        normalized = re.sub(r"\W+", " ", fragment.lower()).strip()
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        cleaned.append(fragment)
+        if len(cleaned) >= limit:
+            break
+    return cleaned
 
 
 def content_tokens(text: str, *, stop_words: Iterable[str] | None = None) -> set[str]:
@@ -137,11 +264,50 @@ def extract_timeline_phrase(text: str) -> str:
 
 def extract_scope_signal(text: str) -> str:
     raw = normalize_text_artifacts(text)
-    lowered = raw.lower()
-    for marker in ("need", "want", "scope", "include", "remove", "add", "instead", "for"):
-        if marker in lowered:
-            return raw[lowered.find(marker):][:220].strip(" .,:;-")
-    return raw[:220].strip(" .,:;-") if len(raw.split()) <= 24 and any(char.isalpha() for char in raw) else ""
+    if not raw:
+        return ""
+    candidates: List[str] = []
+    for chunk in re.split(r"[.!?\n]+", raw):
+        candidate = chunk.strip(" .,:;-")
+        if not candidate:
+            continue
+        candidates.append(candidate)
+        lowered = candidate.lower()
+        for marker in ("need ", "want ", "scope ", "repair ", "install ", "replace ", "paint ", "clean ", "fix ", "waterproof "):
+            index = lowered.find(marker)
+            if index >= 0:
+                sliced = candidate[index:].strip(" .,:;-")
+                if sliced and sliced != candidate:
+                    candidates.append(sliced)
+    valid = [candidate for candidate in candidates if not is_weak_scope_signal(candidate)]
+    if valid:
+        return max(valid, key=_scope_signal_score)[:220].strip(" .,:;-")
+    fallback = raw[:220].strip(" .,:;-")
+    return fallback if fallback and not is_weak_scope_signal(fallback) else ""
+
+
+def is_weak_scope_signal(text: Any) -> bool:
+    normalized = normalize_text_artifacts(text).lower().strip(" .,:;-")
+    if not normalized:
+        return True
+    tokens = _TOKEN_RE.findall(normalized)
+    if not tokens:
+        return True
+    if normalized in WEAK_SCOPE_PHRASES:
+        return True
+    if re.fullmatch(r"(yes|ok|okay|approved?|agree|works?|contract|send( the)? contract|contract ayakku)", normalized):
+        return True
+    if normalized.startswith(("approved", "approve", "yes", "ok", "okay", "please send", "send the contract", "contract ayakku")):
+        return True
+    if len(tokens) <= 2:
+        return True
+    if len(tokens) <= 5 and any(token in {"include", "included", "exclude", "excluded", "approve", "approved"} for token in tokens):
+        return True
+    if all(token in CLARITY_WORDS | APPROVAL_WORDS | {"contract", "send", "please", "ayakku", "ok", "okay", "yes"} for token in tokens):
+        return True
+    if len(tokens) < 4:
+        return True
+    return False
 
 
 def detect_message_features(message: str) -> Dict[str, Any]:
@@ -213,7 +379,19 @@ def extract_contract_terms(message: str, *, existing: Mapping[str, Any] | None =
     current = dict(existing or {})
     text = normalize_text_artifacts(message)
     lowered = text.lower()
-    scope = extract_scope_signal(text) or str(current.get("scope_of_work") or text).strip()
+    if current and _is_non_commercial_update_message(text):
+        preserved = dict(current)
+        preserved.setdefault("scope_of_work", str(current.get("scope_of_work") or "").strip() or "Service details to confirm")
+        preserved.setdefault("price", float(current.get("price") or 0.0))
+        preserved.setdefault("timeline", str(current.get("timeline") or "To be confirmed"))
+        for key in LIST_FIELDS:
+            preserved[key] = _normalized_list(preserved.get(key))
+        return preserved
+    current_scope = str(current.get("scope_of_work") or "").strip()
+    extracted_scope = extract_scope_signal(text)
+    scope = extracted_scope or current_scope or text.strip()
+    if is_weak_scope_signal(scope):
+        scope = current_scope or ""
     price = extract_money_amount(text)
     timeline = extract_timeline_phrase(text)
 
@@ -228,10 +406,10 @@ def extract_contract_terms(message: str, *, existing: Mapping[str, Any] | None =
     cancellation_terms = _normalized_list(current.get("cancellation_terms"))
 
     generic_note = _conditionish_note(text)
-    payment_note = extract_clause_fragment(text, {"deposit", "advance", "payment", "milestone", "due"})
-    exclusion_note = extract_clause_fragment(text, {"exclude", "not include", "outside scope", "extra"})
-    client_note = extract_clause_fragment(text, {"client provides", "customer provides", "site access", "approval", "site ready", "access"})
-    provider_note = extract_clause_fragment(text, {"we will", "our team", "labour included", "provider will", "we provide"})
+    payment_note = extract_clause_fragment(text, {"deposit", "advance", "payment", "milestone", "due", "balance", "completion", "pay on completion", "on arrival"})
+    exclusion_note = extract_clause_fragment(text, {"exclude", "excluded", "not include", "not included", "outside scope", "extra", "without", "venda"})
+    client_note = extract_clause_fragment(text, {"client provides", "customer provides", "site access", "approval", "site ready", "access", "clear movable", "clear the area", "provide terrace"})
+    provider_note = extract_clause_fragment(text, {"we will", "our team", "labour included", "provider will", "we provide", "repair visit", "coating", "treatment"})
     deliverable_note = extract_clause_fragment(text, {"deliver", "completion", "finish", "handover", "coat", "visit"})
     assumption_note = extract_clause_fragment(text, {"assume", "subject to", "depends on", "if site", "if wall", "if access"})
     warranty_note = extract_clause_fragment(text, {"warranty", "guarantee", "support", "revisit"})
@@ -305,7 +483,7 @@ def extract_change_request(message: str, *, existing: Mapping[str, Any] | None =
     for key in TEXT_FIELDS:
         value = str(extracted.get(key) or "").strip()
         if value and value != str(current.get(key) or "").strip():
-            if key == "scope_of_work" and not _scope_change_likely(message):
+            if key == "scope_of_work" and (not _scope_change_likely(message) or is_weak_scope_signal(value)):
                 continue
             changes[key] = value
     for key in LIST_FIELDS:
@@ -327,8 +505,12 @@ def merge_term_updates(current_terms: Mapping[str, Any], changes: Mapping[str, A
         if changes.get(key) not in (None, ""):
             merged[key] = float(changes.get(key) or 0.0)
     for key in TEXT_FIELDS:
-        if str(changes.get(key) or "").strip():
-            merged[key] = str(changes.get(key) or "").strip()
+        value = str(changes.get(key) or "").strip()
+        if not value:
+            continue
+        if key == "scope_of_work" and is_weak_scope_signal(value):
+            continue
+        merged[key] = value
     for key in LIST_FIELDS:
         if key in changes and _normalized_list(changes.get(key)):
             merged[key] = _normalized_list(changes.get(key))
@@ -407,4 +589,67 @@ def _conditionish_note(message: str) -> str:
 
 def _scope_change_likely(message: str) -> bool:
     lowered = normalize_text_artifacts(message).lower()
-    return any(token in lowered for token in SERVICE_WORDS | {"scope", "include", "exclude", "remove", "add", "instead"})
+    return any(
+        token in lowered
+        for token in {
+            "scope",
+            "include",
+            "included",
+            "remove",
+            "add",
+            "instead",
+            "also",
+            "plus",
+            "change to",
+            "replace with",
+            "not include",
+        }
+    )
+
+
+def _scope_signal_score(candidate: str) -> int:
+    lowered = normalize_text_artifacts(candidate).lower()
+    tokens = _TOKEN_RE.findall(lowered)
+    score = min(len(tokens), 12)
+    score += sum(3 for token in tokens if token in SCOPE_HINT_WORDS)
+    if any(token in {"include", "included", "exclude", "excluded", "approve", "approved"} for token in tokens):
+        score -= 3
+    if re.search(r"(?:â‚¹|rs\.?|inr)\s*\d", lowered):
+        score -= 1
+    if _TIMELINE_EXTENDED_RE.search(lowered):
+        score -= 1
+    return score
+
+
+def _is_non_commercial_update_message(text: str) -> bool:
+    normalized = normalize_text_artifacts(text).lower().strip(" .,:;-")
+    if not normalized:
+        return True
+    if normalized in WEAK_SCOPE_PHRASES:
+        return True
+    if any(
+        phrase in normalized
+        for phrase in (
+            "location shared",
+            "reaction received",
+            "contact shared",
+            "contacts shared",
+            "old service note",
+            "previous estimate note",
+            "service history note",
+            "site scope note",
+            "estimate note",
+            "scope note",
+        )
+    ):
+        return True
+    tokens = _TOKEN_RE.findall(normalized)
+    if not tokens:
+        return True
+    if len(tokens) <= 5 and all(token in {"old", "service", "note", "previous", "estimate", "site", "scope", "history", "shared", "location", "reaction", "contact", "contacts"} for token in tokens):
+        return True
+    return False
+
+
+def is_non_commercial_update_message(text: str) -> bool:
+    return _is_non_commercial_update_message(text)

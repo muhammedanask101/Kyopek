@@ -33,8 +33,12 @@ from app.services.agent.message_intelligence import (
     extract_money_amount,
     extract_scope_signal,
     extract_timeline_phrase,
+    is_non_commercial_update_message,
+    is_weak_scope_signal,
     merge_term_updates,
     normalize_text_artifacts,
+    sanitize_prompt_fragment,
+    sanitize_prompt_list,
     summarize_term_changes,
 )
 from app.services.agent.responder import compose_contextual_message
@@ -63,6 +67,13 @@ TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {
     "create_change_order": {"description": "Create a post-sign change order that goes through provider approval and signature.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.9},
     "schedule_followup": {"description": "Schedule a reminder using the automation system.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.84},
     "respond": {"description": "Reply directly when no tool is required.", "roles": {"customer", "service_provider", "vendor"}, "domains": {"agreement"}, "internal": False, "base_score": 0.1},
+}
+
+_OFFER_DOMAIN_KEYWORDS: Dict[str, tuple[str, ...]] = {
+    "plumbing": ("plumb", "leak", "sink", "pipe", "joint", "fitting", "tap", "drain", "toilet"),
+    "painting": ("paint", "painting", "wall", "walls", "room", "rooms", "coat", "emulsion"),
+    "cleaning": ("clean", "cleaning", "bathroom", "bathrooms", "bedroom", "bedrooms", "apartment", "housekeeping"),
+    "waterproofing": ("waterproof", "waterproofing", "terrace", "roof", "coating", "damp", "crack", "seepage"),
 }
 
 
@@ -183,6 +194,12 @@ def _tool_create_agreement_draft(args: Dict[str, Any], state: Dict[str, Any], us
     default_offer = _select_default_offer(business, args, state)
     if default_offer:
         terms = _merge_terms_with_offer(terms, default_offer)
+    terms = _deterministic_term_enrichment(
+        terms,
+        business=business,
+        sales_session=dict(state.get("sales_session") or {}),
+        raw_message=str(args.get("raw_message") or terms.get("scope_of_work") or ""),
+    )
     provider_phone = str(args.get("contractor_phone") or state.get("last_contractor_phone") or business.get("service_provider_phone") or business.get("vendor_phone") or "").strip()
     result = create_agreement(
         business_id=user.get("business_id", DEFAULT_BUSINESS_ID),
@@ -359,6 +376,12 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
                 sender="service_provider",
             ),
         )
+        approval_terms = _deterministic_term_enrichment(
+            approval_terms,
+            business=business,
+            sales_session=dict(state.get("sales_session") or {}),
+            raw_message=raw_message,
+        )
         if approval_terms != current_terms:
             updated_terms = persist_agreement_terms(
                 agreement_id=agreement_id,
@@ -416,11 +439,21 @@ def _tool_contractor_approve(args: Dict[str, Any], state: Dict[str, Any], user: 
 
 def _tool_update_agreement_terms(args: Dict[str, Any], state: Dict[str, Any], user: Dict[str, Any], style: str) -> ToolObservation:
     business_id = user.get("business_id", DEFAULT_BUSINESS_ID)
+    business = get_business_profile(business_id)
     agreement_id = str(args.get("agreement_id") or state.get("last_agreement_id") or "").strip()
     agreement = get_agreement(agreement_id, business_id=business_id)
     if not agreement:
         return ToolObservation(tool="update_agreement_terms", ok=False, message="", error="Agreement not found.")
-    updated = persist_agreement_terms(agreement_id=agreement_id, terms=dict(args.get("terms") or {}), created_by=str(args.get("created_by") or "agent"), business_id=business_id, metadata={"idempotency_key": _idempotency_key("update_terms", args)})
+    current_version = get_current_version(agreement_id) or {}
+    current_terms = dict(current_version.get("terms") or {})
+    requested_terms = merge_term_updates(current_terms, dict(args.get("terms") or {}))
+    stabilized_terms = _deterministic_term_enrichment(
+        requested_terms,
+        business=business,
+        sales_session=dict(state.get("sales_session") or {}),
+        raw_message=str(args.get("raw_message") or ""),
+    )
+    updated = persist_agreement_terms(agreement_id=agreement_id, terms=stabilized_terms, created_by=str(args.get("created_by") or "agent"), business_id=business_id, metadata={"idempotency_key": _idempotency_key("update_terms", args)})
     active_state = "negotiation"
     agreement_after_state = _apply_agreement_state(agreement_id, active_state, business_id)
     contract_context = refresh_contract_context(
@@ -546,6 +579,12 @@ def _tool_record_negotiation_event(args: Dict[str, Any], state: Dict[str, Any], 
             memory=dict(args.get("memory") or {}),
         )
         revised_terms = _merge_term_updates(current_terms, normalized_changes)
+        revised_terms = _deterministic_term_enrichment(
+            revised_terms,
+            business=business,
+            sales_session=dict(state.get("sales_session") or {}),
+            raw_message=str(args.get("message") or ""),
+        )
         if revised_terms != current_terms:
             updated = persist_agreement_terms(
                 agreement_id=agreement_id,
@@ -662,6 +701,23 @@ def _tool_confirm_agreement(args: Dict[str, Any], state: Dict[str, Any], user: D
     if str(agreement.get("state") or "") in {"expired", "discovery", "draft_created", "pending_contractor"} and not provider_approved:
         return ToolObservation(tool="confirm_agreement", ok=False, message="", error="Agreement is not allowed to move into confirmation yet.")
     version = get_current_version(agreement_id) or {}
+    current_terms = dict(version.get("terms") or {})
+    stabilized_terms = _deterministic_term_enrichment(
+        current_terms,
+        business=business,
+        sales_session=dict(state.get("sales_session") or {}),
+        raw_message=str(args.get("raw_message") or args.get("confirmation_text") or ""),
+    )
+    if stabilized_terms != current_terms:
+        updated_terms = persist_agreement_terms(
+            agreement_id=agreement_id,
+            terms=stabilized_terms,
+            created_by="agent",
+            business_id=business_id,
+            metadata={"idempotency_key": _idempotency_key("confirm_terms", {"agreement_id": agreement_id, "raw_message": str(args.get("raw_message") or "")})},
+        )
+        version = updated_terms["version"]
+        agreement = get_agreement(agreement_id, business_id=business_id) or agreement
     contract_context = refresh_contract_context(
         agreement_id,
         business_id=business_id,
@@ -953,18 +1009,29 @@ def _provider_review_summary(
     readiness = dict(contract_context.get("readiness") or {})
     ambiguity = dict(contract_context.get("ambiguity_prevention") or {})
     assumptions = dict(contract_context.get("assumption_detection") or {})
+    scope = sanitize_prompt_fragment(terms.get("scope_of_work") or "", max_length=180) or "Scope to confirm"
+    timeline = sanitize_prompt_fragment(terms.get("timeline") or "", max_length=80) or "Timeline to confirm"
+    exclusions = sanitize_prompt_list(terms.get("exclusions") or [], limit=3, max_item_length=100)
+    conditions = sanitize_prompt_list(terms.get("conditions") or [], limit=4, max_item_length=100)
+    risk_flags = sanitize_prompt_list(
+        [
+            *list(readiness.get("pending_items") or []),
+            *list(ambiguity.get("flags") or []),
+            *list(assumptions.get("flags") or []),
+        ],
+        limit=3,
+        max_item_length=120,
+    )
     fallback = (
-        f"Client deal review {agreement_id}\n"
-        f"Business: {business.get('name', 'Service business')}\n"
+        f"Provider approval needed for {agreement_id}\n"
         f"Client: {agreement.get('client_phone', '')}\n"
-        f"Scope: {terms.get('scope_of_work', '')}\n"
+        f"Scope: {scope}\n"
         f"Price: Rs {float(terms.get('price', 0.0)):.2f}\n"
-        f"Timeline: {terms.get('timeline', '')}\n"
-        f"Conditions: {', '.join(terms.get('conditions') or []) or 'None listed'}\n"
-        f"Open contract issues: {', '.join(list(readiness.get('pending_items') or [])[:2]) or 'None flagged'}\n"
-        f"Ambiguity flags: {', '.join(list(ambiguity.get('flags') or [])[:2]) or 'None flagged'}\n"
-        f"Assumption flags: {', '.join(list(assumptions.get('flags') or [])[:2]) or 'None flagged'}\n"
-        "Reply APPROVED, REJECTED, or send revisions/counter terms for the client."
+        f"Timeline: {timeline}\n"
+        f"Conditions: {', '.join(conditions) or 'None listed'}\n"
+        f"Exclusions: {', '.join(exclusions) or 'None listed'}\n"
+        f"Top risk flags: {', '.join(risk_flags) or 'None flagged'}\n"
+        "Reply APPROVED, REJECTED, or send revised scope / price / timeline / exclusions."
     )
     return compose_contextual_message(
         audience="provider",
@@ -973,8 +1040,14 @@ def _provider_review_summary(
         payload={
             "agreement_id": agreement_id,
             "client_phone": agreement.get("client_phone", ""),
-            "terms": terms,
-            "contract_context": contract_context,
+            "review": {
+                "scope": scope,
+                "price": float(terms.get("price", 0.0)),
+                "timeline": timeline,
+                "conditions": conditions,
+                "exclusions": exclusions,
+                "risk_flags": risk_flags,
+            },
         },
         fallback=fallback,
     )
@@ -1180,7 +1253,7 @@ def _contract_readiness_message(contract_context: Dict[str, Any]) -> str:
     return "\n".join(lines).replace("â€™", "'")
 
 
-def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
+def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state: Dict[str, Any], *, allow_llm: bool = True) -> Dict[str, Any]:
     explicit = str(args.get("offer_id") or "").strip()
     offers = [row for row in list(business.get("default_offers") or []) if row.get("active", True)]
     if explicit:
@@ -1189,67 +1262,130 @@ def _select_default_offer(business: Dict[str, Any], args: Dict[str, Any], state:
                 return dict(offer) | {"match_score": 1.0, "match_reason": "Selected explicitly by offer ID."}
     if not offers:
         return {}
-    llm_selected = select_offer_with_llm(
-        business=business,
-        offers=offers,
-        user_message=str(args.get("raw_message") or ""),
-        current_terms=dict(args.get("terms") or {}),
-        sales_session=dict(state.get("sales_session") or {}),
-        memory=dict(args.get("memory") or {}),
-    )
-    if llm_selected:
-        return llm_selected
-
     query_parts = [
         str(args.get("raw_message") or ""),
         str((args.get("terms") or {}).get("scope_of_work") or ""),
         str((args.get("terms") or {}).get("timeline") or ""),
     ]
     query = " ".join(part for part in query_parts if part).strip()
-    budget = extract_budget_signal(query)
-    desired_timeline = _extract_timeline_phrase(query)
-    query_tokens = _content_tokens(query)
+    heuristic_best = _score_default_offers(offers, query)
+    if allow_llm:
+        llm_selected = select_offer_with_llm(
+            business=business,
+            offers=offers,
+            user_message=str(args.get("raw_message") or ""),
+            current_terms=dict(args.get("terms") or {}),
+            sales_session=dict(state.get("sales_session") or {}),
+            memory=dict(args.get("memory") or {}),
+        )
+        if llm_selected:
+            llm_scored = _score_single_offer(dict(llm_selected), query)
+            if (
+                heuristic_best
+                and heuristic_best["strong_domain_signal"]
+                and not llm_scored["strong_domain_signal"]
+                and llm_scored["score"] + 0.15 < heuristic_best["score"]
+            ):
+                return heuristic_best["offer"] | {
+                    "match_score": round(heuristic_best["score"], 3),
+                    "match_reason": f"{heuristic_best['reason']}. Overrode a weaker LLM offer pick with the stronger deterministic service match.",
+                    "selection_mode": "heuristic_override",
+                }
+            return dict(llm_selected) | {
+                "match_score": round(max(float(llm_selected.get("match_score") or 0.0), llm_scored["score"]), 3),
+                "match_reason": str(llm_selected.get("match_reason") or llm_scored["reason"] or "Selected by LLM offer matcher."),
+            }
+    if heuristic_best:
+        return heuristic_best["offer"] | {
+            "match_score": round(heuristic_best["score"], 3),
+            "match_reason": heuristic_best["reason"],
+            "selection_mode": "heuristic",
+        }
+    return {}
 
+
+def _score_default_offers(offers: List[Dict[str, Any]], query: str) -> Dict[str, Any]:
     best_offer: Dict[str, Any] = {}
     best_score = -1.0
     best_reason = "No strong semantic match. Using the closest active default offer."
+    strong_domain_signal = False
     for offer in offers:
-        offer_text = " ".join(
-            str(offer.get(key) or "")
-            for key in ("title", "summary", "scope_of_work", "timeline")
-        )
-        offer_tokens = _content_tokens(offer_text)
-        overlap = len(query_tokens & offer_tokens)
-        score = 0.2 + overlap * 0.18
-        reasons: List[str] = []
-        if overlap:
-            reasons.append("scope keywords overlapped strongly")
-        offer_price = float(offer.get("price") or 0.0)
-        if budget and offer_price > 0:
-            ratio = offer_price / max(budget, 1.0)
-            if 0.8 <= ratio <= 1.15:
-                score += 0.4
-                reasons.append("price sat near the client's budget signal")
-            elif ratio <= 1.35:
-                score += 0.18
-                reasons.append("price stayed close enough to the budget signal")
-            else:
-                score -= 0.15
-        if desired_timeline:
-            offer_timeline = str(offer.get("timeline") or "").lower()
-            if desired_timeline in offer_timeline or offer_timeline in desired_timeline:
-                score += 0.22
-                reasons.append("timeline matched the urgency signal")
-        if score > best_score:
-            best_score = score
+        scored = _score_single_offer(offer, query)
+        if scored["score"] > best_score:
+            best_score = scored["score"]
             best_offer = dict(offer)
-            best_reason = ", ".join(reasons) if reasons else best_reason
-    return best_offer | {"match_score": round(best_score, 3), "match_reason": best_reason, "selection_mode": "heuristic"}
+            best_reason = str(scored["reason"] or best_reason)
+            strong_domain_signal = bool(scored["strong_domain_signal"])
+    if not best_offer:
+        return {}
+    return {"offer": best_offer, "score": best_score, "reason": best_reason, "strong_domain_signal": strong_domain_signal}
+
+
+def _score_single_offer(offer: Dict[str, Any], query: str) -> Dict[str, Any]:
+    budget = extract_budget_signal(query)
+    desired_timeline = _extract_timeline_phrase(query)
+    query_tokens = _content_tokens(query)
+    offer_text = " ".join(
+        str(offer.get(key) or "")
+        for key in ("title", "summary", "scope_of_work", "timeline")
+    )
+    offer_tokens = _content_tokens(offer_text)
+    overlap = len(query_tokens & offer_tokens)
+    score = 0.2 + overlap * 0.18
+    reasons: List[str] = []
+    if overlap:
+        reasons.append("scope keywords overlapped strongly")
+    domain_signal = _domain_alignment_score(query, offer_text)
+    domain_score = float(domain_signal["score"])
+    domain_reasons = list(domain_signal["reasons"])
+    score += domain_score
+    reasons.extend(domain_reasons)
+    offer_price = float(offer.get("price") or 0.0)
+    if budget and offer_price > 0:
+        ratio = offer_price / max(budget, 1.0)
+        if 0.8 <= ratio <= 1.15:
+            score += 0.4
+            reasons.append("price sat near the client's budget signal")
+        elif ratio <= 1.35:
+            score += 0.18
+            reasons.append("price stayed close enough to the budget signal")
+        else:
+            score -= 0.15
+    if desired_timeline:
+        offer_timeline = str(offer.get("timeline") or "").lower()
+        if desired_timeline in offer_timeline or offer_timeline in desired_timeline:
+            score += 0.22
+            reasons.append("timeline matched the urgency signal")
+    reason = ", ".join(reasons) if reasons else "No strong semantic match. Using the closest active default offer."
+    return {"score": score, "reason": reason, "strong_domain_signal": bool(domain_signal["strong_query_signal"])}
+
+
+def _domain_alignment_score(query: str, offer_text: str) -> Dict[str, Any]:
+    lowered_query = normalize_text_artifacts(query).lower()
+    lowered_offer = normalize_text_artifacts(offer_text).lower()
+    matched_categories: List[str] = []
+    score = 0.0
+    strong_query_signal = False
+    for label, keywords in _OFFER_DOMAIN_KEYWORDS.items():
+        query_hits = sum(1 for keyword in keywords if keyword in lowered_query)
+        offer_hits = sum(1 for keyword in keywords if keyword in lowered_offer)
+        if query_hits and offer_hits:
+            matched_categories.append(label)
+            score += 0.42 + min(query_hits, offer_hits) * 0.08
+            if query_hits >= 2 or label in lowered_query:
+                strong_query_signal = True
+    reasons = [f"service category aligned on {label}" for label in matched_categories[:2]]
+    return {"score": score, "reasons": reasons, "strong_query_signal": strong_query_signal}
 
 
 def _merge_terms_with_offer(terms: Dict[str, Any], offer: Dict[str, Any]) -> Dict[str, Any]:
     merged = dict(terms or {})
-    if _is_blank_term_value(merged.get("scope_of_work")):
+    offer_scope = str(offer.get("scope_of_work") or offer.get("summary") or "")
+    if (
+        _is_blank_term_value(merged.get("scope_of_work"))
+        or is_weak_scope_signal(merged.get("scope_of_work"))
+        or _should_prefer_offer_scope(str(merged.get("scope_of_work") or ""), offer_scope)
+    ):
         merged["scope_of_work"] = str(offer.get("scope_of_work") or offer.get("summary") or "")
     if _is_blank_term_value(merged.get("price")):
         merged["price"] = float(offer.get("price") or 0.0)
@@ -1312,12 +1448,17 @@ def _normalize_structured_changes(
         normalized["price"] = amount
     if timeline and timeline != str(current_terms.get("timeline") or "").strip():
         normalized["timeline"] = timeline
-    if scope and scope != str(current_terms.get("scope_of_work") or "").strip():
+    current_scope = str(current_terms.get("scope_of_work") or "").strip()
+    if scope and not is_weak_scope_signal(scope) and (not current_scope or is_weak_scope_signal(current_scope) or _explicit_scope_update(message)) and scope != current_scope:
         normalized["scope_of_work"] = scope
+    elif is_weak_scope_signal(scope):
+        normalized.pop("scope_of_work", None)
     if "conditions" in normalized and isinstance(normalized["conditions"], str):
         normalized["conditions"] = [line.strip() for line in str(normalized["conditions"]).splitlines() if line.strip()]
-    if not normalized.get("conditions") and any(token in str(message or "").lower() for token in {"advance", "payment", "warranty", "materials", "visit", "revision"}):
-        normalized["conditions"] = [normalize_text_artifacts(message)]
+    if not normalized.get("conditions"):
+        condition_phrases = _extract_condition_phrases(message)
+        if condition_phrases:
+            normalized["conditions"] = condition_phrases
     normalized["notes"] = normalize_text_artifacts(normalized.get("notes") or message or "")
     for key in ("price", "timeline", "scope_of_work", "warranty", "availability_window", "validity_window"):
         if normalized.get(key) == current_terms.get(key):
@@ -1326,6 +1467,11 @@ def _normalize_structured_changes(
         normalized["decision"] = str(llm_interpretation.get("decision") or "").strip().lower()
     if llm_interpretation.get("confidence") not in (None, ""):
         normalized["confidence"] = float(llm_interpretation.get("confidence") or 0.0)
+    normalized = _prune_low_signal_term_changes(normalized, current_terms=current_terms)
+    if not normalized.get("conditions"):
+        condition_phrases = _extract_condition_phrases(message)
+        if condition_phrases:
+            normalized["conditions"] = condition_phrases
     return normalized
 
 
@@ -1366,11 +1512,259 @@ def _classify_provider_decision(
 def _merge_term_updates(current_terms: Dict[str, Any], changes: Dict[str, Any]) -> Dict[str, Any]:
     merged = merge_term_updates(current_terms, changes)
     merged.setdefault("milestones", list(current_terms.get("milestones") or []))
-    return merged
+    return _sanitize_term_payload(merged)
+
+
+def _deterministic_term_enrichment(
+    terms: Dict[str, Any],
+    *,
+    business: Dict[str, Any],
+    sales_session: Dict[str, Any],
+    raw_message: str = "",
+) -> Dict[str, Any]:
+    enriched = dict(terms or {})
+    active_offer = _resolve_offer_for_enrichment(business, sales_session, enriched, raw_message=raw_message)
+    if active_offer:
+        enriched = _merge_terms_with_offer(enriched, active_offer)
+
+    scope = str(enriched.get("scope_of_work") or "").strip()
+    scope_lower = scope.lower()
+    if not scope or is_weak_scope_signal(scope):
+        return enriched
+
+    price = float(enriched.get("price") or 0.0)
+    message_lower = normalize_text_artifacts(raw_message).lower()
+    conditions_text = " ".join(_term_list(enriched.get("conditions"))).lower()
+    payment_terms = _term_list(enriched.get("payment_terms"))
+    exclusions = _term_list(enriched.get("exclusions"))
+    client_responsibilities = _term_list(enriched.get("client_responsibilities"))
+    provider_responsibilities = _term_list(enriched.get("provider_responsibilities"))
+    deliverables = _term_list(enriched.get("deliverables"))
+    materials = _term_list(enriched.get("materials"))
+
+    if not payment_terms:
+        if any(token in (message_lower + " " + conditions_text) for token in {"advance", "deposit", "balance", "completion", "payment"}):
+            if "completion" in message_lower or "completion" in conditions_text:
+                payment_terms = ["50% advance and balance on completion"]
+            elif "arrival" in message_lower:
+                payment_terms = ["Payment due on arrival"]
+        elif active_offer:
+            payment_terms = _term_list(active_offer.get("payment_terms"))
+        if not payment_terms and scope:
+            payment_terms = ["50% advance and balance on completion"] if _material_heavy_scope(scope_lower) or price >= 15000 else ["Pay on completion"]
+
+    if not exclusions:
+        if active_offer:
+            exclusions = _term_list(active_offer.get("exclusions"))
+        if not exclusions:
+            exclusions = ["Any work not explicitly listed in this scope is excluded unless separately approved."]
+
+    if not client_responsibilities:
+        if active_offer:
+            client_responsibilities = _term_list(active_offer.get("client_responsibilities"))
+        if not client_responsibilities:
+            client_responsibilities = ["Provide site access during the agreed service window."]
+            if any(token in scope_lower for token in {"paint", "painting", "waterproof", "waterproofing", "terrace", "room", "interior", "coating"}):
+                client_responsibilities.append("Clear movable items from the work area before work starts.")
+
+    if not provider_responsibilities:
+        if active_offer:
+            provider_responsibilities = _term_list(active_offer.get("provider_responsibilities"))
+        if not provider_responsibilities:
+            provider_responsibilities = ["Complete only the explicit scope in the latest approved version."]
+
+    if not deliverables:
+        if active_offer:
+            deliverables = _term_list(active_offer.get("deliverables"))
+        if not deliverables:
+            deliverables = [scope]
+
+    if not materials and _material_heavy_scope(scope_lower):
+        if active_offer:
+            materials = _term_list(active_offer.get("materials"))
+        if not materials:
+            materials = ["Provider supplies the standard tools and materials needed for the stated scope unless noted otherwise."]
+
+    enriched["payment_terms"] = payment_terms
+    enriched["exclusions"] = exclusions
+    enriched["client_responsibilities"] = client_responsibilities
+    enriched["provider_responsibilities"] = provider_responsibilities
+    enriched["deliverables"] = deliverables
+    enriched["materials"] = materials
+    return _sanitize_term_payload(enriched)
+
+
+def _resolve_offer_for_enrichment(
+    business: Dict[str, Any],
+    sales_session: Dict[str, Any],
+    terms: Dict[str, Any],
+    *,
+    raw_message: str,
+) -> Dict[str, Any]:
+    active_offer = dict((sales_session.get("active_offer") or {}))
+    offer_id = str(active_offer.get("offer_id") or "").strip()
+    if offer_id:
+        for offer in list(business.get("default_offers") or []):
+            if str(offer.get("offer_id") or "") == offer_id:
+                return dict(offer)
+    active_terms = dict(active_offer.get("terms") or {})
+    if active_terms:
+        return active_terms
+    return _select_default_offer(
+        business,
+        {"raw_message": raw_message or str(terms.get("scope_of_work") or ""), "terms": terms},
+        {"sales_session": sales_session},
+        allow_llm=False,
+    )
+
+
+def _term_list(value: Any) -> List[str]:
+    if isinstance(value, str):
+        items = [value]
+    elif isinstance(value, list):
+        items = value
+    else:
+        items = list(value or []) if isinstance(value, tuple) else []
+    cleaned: List[str] = []
+    for item in items:
+        text = normalize_text_artifacts(item)
+        if text and text not in cleaned:
+            cleaned.append(text)
+    return cleaned[:8]
+
+
+def _material_heavy_scope(scope_lower: str) -> bool:
+    return any(
+        token in scope_lower
+        for token in {"paint", "painting", "waterproof", "waterproofing", "coating", "terrace", "room", "repair", "replace", "installation", "install"}
+    )
+
+
+def _explicit_scope_update(message: str) -> bool:
+    lowered = normalize_text_artifacts(message).lower()
+    return any(
+        token in lowered
+        for token in {
+            "scope",
+            "include",
+            "included",
+            "remove",
+            "add",
+            "instead",
+            "also",
+            "plus",
+            "change to",
+            "replace with",
+            "not include",
+        }
+    )
 
 
 def _format_change_summary(changes: Dict[str, Any]) -> str:
     return summarize_term_changes(changes)
+
+
+def _should_prefer_offer_scope(current_scope: str, offer_scope: str) -> bool:
+    current = normalize_text_artifacts(current_scope)
+    offer = normalize_text_artifacts(offer_scope)
+    if not current or not offer:
+        return False
+    if is_weak_scope_signal(current):
+        return True
+    current_tokens = _content_tokens(current)
+    offer_tokens = _content_tokens(offer)
+    if len(current_tokens) <= 5 and len(offer_tokens) >= len(current_tokens) + 2:
+        return True
+    if any(token in current.lower() for token in {"budget", "quote", "price", "cost", "urgent", "asap", "ivide", "here"}) and len(offer_tokens) >= 4:
+        return True
+    return False
+
+
+def _prune_low_signal_term_changes(changes: Dict[str, Any], *, current_terms: Dict[str, Any]) -> Dict[str, Any]:
+    pruned = dict(changes or {})
+    scope = str(pruned.get("scope_of_work") or "").strip()
+    current_scope = str(current_terms.get("scope_of_work") or "").strip()
+    if scope and is_weak_scope_signal(scope) and current_scope and not is_weak_scope_signal(current_scope):
+        pruned.pop("scope_of_work", None)
+    return _sanitize_term_payload(pruned)
+
+
+def _sanitize_term_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    cleaned = dict(payload or {})
+    for key in (
+        "conditions",
+        "materials",
+        "deliverables",
+        "client_responsibilities",
+        "provider_responsibilities",
+        "assumptions",
+    ):
+        if key not in cleaned:
+            continue
+        values = _clean_term_list_items(key, cleaned.get(key))
+        if values:
+            cleaned[key] = values
+        else:
+            cleaned.pop(key, None)
+    return cleaned
+
+
+def _clean_term_list_items(key: str, value: Any) -> List[str]:
+    cleaned: List[str] = []
+    for item in _term_list(value):
+        normalized = normalize_text_artifacts(item).lower()
+        if not normalized:
+            continue
+        if is_non_commercial_update_message(normalized):
+            continue
+        if key == "conditions":
+            if normalized in {"approved", "approve", "approval", "approved."}:
+                continue
+            if not _looks_like_operating_condition(normalized):
+                continue
+        if item not in cleaned:
+            cleaned.append(item)
+    return cleaned[:8]
+
+
+def _extract_condition_phrases(message: str) -> List[str]:
+    phrases: List[str] = []
+    for chunk in normalize_text_artifacts(message).replace("\n", ". ").split("."):
+        candidate = chunk.strip(" ,;-")
+        if not candidate:
+            continue
+        if _looks_like_operating_condition(candidate.lower()) and candidate not in phrases:
+            phrases.append(candidate)
+    return phrases[:4]
+
+
+def _looks_like_operating_condition(text: str) -> bool:
+    normalized = normalize_text_artifacts(text).lower()
+    return any(
+        token in normalized
+        for token in {
+            "advance",
+            "payment",
+            "balance",
+            "completion",
+            "arrival",
+            "access",
+            "warranty",
+            "guarantee",
+            "support",
+            "materials",
+            "material",
+            "revision",
+            "revisit",
+            "weather",
+            "schedule",
+            "included",
+            "include",
+            "excluded",
+            "exclude",
+            "extra",
+        }
+    )
 
 
 def _reset_signing_session_patch() -> Dict[str, Any]:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import types
 import unittest
@@ -697,10 +698,92 @@ class WorkflowAgreementTests(unittest.TestCase):
         )
         self.assertTrue(observation.ok)
         latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(latest_version["terms"]["scope_of_work"], "Standard leak repair visit for Rs 4500 in 1 day")
         self.assertEqual(float(latest_version["terms"]["price"]), 4500.0)
         self.assertEqual(latest_version["terms"]["timeline"], "1 day")
         self.assertTrue(latest_version["terms"]["exclusions"])
         self.assertTrue(latest_version["terms"]["conditions"])
+
+    def test_contractor_approve_does_not_replace_scope_with_included(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {
+                    "scope_of_work": "Paint two rooms with standard wall preparation and two coats of paint.",
+                    "price": 18000,
+                    "timeline": "3 days",
+                    "payment_terms": ["50% advance and 50% on completion"],
+                    "exclusions": ["Ceiling repair"],
+                    "client_responsibilities": ["Provide site access during the day"],
+                },
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": "", "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        observation = execute_tool(
+            "contractor_approve",
+            {
+                "agreement_id": agreement_id,
+                "raw_message": "Approved as proposed. Paint and labour included.",
+            },
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}, "sales_session": {}},
+            user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(observation.ok)
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertEqual(
+            latest_version["terms"]["scope_of_work"],
+            "Paint two rooms with standard wall preparation and two coats of paint.",
+        )
+
+    def test_confirm_agreement_enriches_missing_autonomous_terms_without_llm(self) -> None:
+        draft = execute_tool(
+            "create_agreement_draft",
+            {
+                "client_phone": "whatsapp:+911111111111",
+                "contractor_phone": "whatsapp:+922222222222",
+                "terms": {
+                    "scope_of_work": "Repair the kitchen sink leak and replace the damaged pipe joint.",
+                    "price": 4500,
+                    "timeline": "1 day",
+                },
+            },
+            state={"workflow": {}, "agreement_context": {}, "last_agreement_id": "", "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        agreement_id = draft.data["agreement_id"]
+        execute_tool(
+            "contractor_approve",
+            {"agreement_id": agreement_id, "raw_message": "Approved. Standard leak repair visit for Rs 4500 in 1 day. Tile work excluded."},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "pending_contractor"}, "agreement_context": {"state": "pending_contractor"}, "sales_session": {}},
+            user={"phone": "whatsapp:+922222222222", "role": "vendor", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.collections["agreements"].docs[0]["state"] = "agreed"
+        confirm = execute_tool(
+            "confirm_agreement",
+            {"agreement_id": agreement_id, "confirmation_text": "YES", "raw_message": "Yes, send the contract."},
+            state={"last_agreement_id": agreement_id, "workflow": {"stage": "agreed"}, "agreement_context": {"state": "agreed"}, "sales_session": {}},
+            user={"phone": "whatsapp:+911111111111", "role": "customer", "business_id": "biz_default"},
+            style="english",
+            memory={},
+        )
+        self.assertTrue(confirm.ok)
+        self.assertTrue(confirm.data["contract_context"]["readiness"]["ready"])
+        latest_version = self.collections["agreement_versions"].docs[-1]
+        self.assertTrue(latest_version["terms"]["payment_terms"])
+        self.assertTrue(latest_version["terms"]["client_responsibilities"])
+        self.assertTrue(latest_version["terms"]["exclusions"])
 
     def test_agent_run_returns_signed_reply(self) -> None:
         import app.services.agent.main_agent as main_mod
@@ -719,6 +802,91 @@ class WorkflowAgreementTests(unittest.TestCase):
                     )
                 )
         self.assertEqual(result.reply, "Contract finalized and signed.")
+
+    def test_planner_prompt_compacts_memory_and_filters_low_signal_media(self) -> None:
+        import app.services.agent.prompts as prompts_mod
+
+        messages = prompts_mod.build_planner_messages(
+            user_message="Need a quote for kitchen repair. Need a quote for kitchen repair.",
+            user={"role": "customer", "phone": "whatsapp:+911111111111", "business_id": "biz_default"},
+            memory={
+                "summary": {"summary": "Kitchen leak issue", "preferences": ["urgent"], "top_intents": ["quote"]},
+                "profile": {"segment": "new"},
+                "learning": {"last_intent": "discovery"},
+                "state": {"workflow": {"stage": "discovery"}},
+                "history": [
+                    {"role": "user", "content": "Need kitchen repair urgently. Need kitchen repair urgently."},
+                    {"role": "assistant", "content": "Sure, sharing options now."},
+                ],
+                "business": {
+                    "name": "Contracts Co",
+                    "type": "services",
+                    "description": "General home services",
+                    "business_logic": "Quote carefully and avoid ambiguous scope.",
+                    "sales_persona": "Direct and practical",
+                    "default_offers": [
+                        {"offer_id": "paint", "title": "Painting", "summary": "Wall paint", "price": 12000, "timeline": "3 days"},
+                        {"offer_id": "repair", "title": "Repair", "summary": "Kitchen repair", "price": 4500, "timeline": "1 day"},
+                        {"offer_id": "clean", "title": "Cleaning", "summary": "Deep cleaning", "price": 3000, "timeline": "1 day"},
+                        {"offer_id": "extra", "title": "Extra", "summary": "Should be trimmed", "price": 9999, "timeline": "2 days"},
+                    ],
+                },
+                "client_intelligence": {"requirements": {"service_needed": "Kitchen repair", "media_context": ["Cabinet hinge damaged"]}},
+                "semantic_context": [{"kind": "goal", "text": "Customer wants a quick repair visit", "score": 0.8}],
+                "recent_events": [{"kind": "incoming_message", "payload": {"message": "hello"}}],
+                "media_assets": [
+                    {"kind": "reaction", "analysis_summary": "Thumbs up"},
+                    {"kind": "image", "analysis_summary": "Cabinet hinge is damaged and needs repair", "requirements": {"service_needed": "Kitchen repair"}},
+                ],
+                "goal_tracking": {"goal_text": "Close the deal"},
+                "feedback": {"sentiment": "neutral"},
+                "style": "english",
+            },
+            tools=[
+                {"name": "respond", "description": "Reply directly", "internal": False, "score": 0.5},
+                {"name": "create_agreement_draft", "description": "Create a draft", "internal": False, "score": 0.9},
+            ],
+            scratchpad=[{"tool": "inspect_business_context", "ok": True, "message": "Loaded business context"}],
+            strategy={},
+            analysis={},
+        )
+
+        context = json.loads(messages[1]["content"])
+        compact_memory = context["memory"]
+        self.assertEqual(len(compact_memory["media_assets"]), 1)
+        self.assertEqual(compact_memory["media_assets"][0]["kind"], "image")
+        self.assertLessEqual(len(compact_memory["business"]["default_offers"]), 3)
+        self.assertEqual(compact_memory["history"][0]["content"], "Need kitchen repair urgently.")
+        self.assertEqual(context["latest_user_message"], "Need a quote for kitchen repair.")
+
+    def test_provider_review_summary_is_short_and_structured(self) -> None:
+        import app.services.agent.tools as tools_mod
+
+        with unittest.mock.patch.object(tools_mod, "compose_contextual_message", side_effect=lambda **kwargs: kwargs["fallback"]):
+            message = tools_mod._provider_review_summary(
+                {"name": "Contracts Co"},
+                "agr_1",
+                {"client_phone": "whatsapp:+911111111111"},
+                {
+                    "terms": {
+                        "scope_of_work": "Repair the leaking kitchen sink and test all connected fittings.",
+                        "price": 4500,
+                        "timeline": "1 day",
+                        "conditions": ["50% advance on arrival", "Parking extra if applicable"],
+                        "exclusions": ["Tile replacement"],
+                    }
+                },
+                contract_context={
+                    "readiness": {"pending_items": ["Confirm access timing"]},
+                    "ambiguity_prevention": {"flags": ["Clarify whether fittings are included"]},
+                    "assumption_detection": {"flags": ["Assumes shutoff valve is working"]},
+                },
+            )
+
+        self.assertIn("Top risk flags:", message)
+        self.assertIn("Exclusions:", message)
+        self.assertNotIn("Ambiguity flags:", message)
+        self.assertNotIn("Assumption flags:", message)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Tuple
 
+from app.services.agent.message_intelligence import detect_message_features, is_weak_scope_signal, sanitize_prompt_fragment, sanitize_prompt_list
 from app.services.llm import call_llm, safe_parse_json
 
 
@@ -21,25 +22,25 @@ def select_offer_with_llm(
         "task": "Pick the best default offer for this lead. Choose the closest commercial starting point, not the cheapest by default.",
         "business": {
             "name": business.get("name"),
-            "description": business.get("description"),
-            "business_logic": business.get("business_logic"),
-            "sales_persona": business.get("sales_persona"),
+            "description": sanitize_prompt_fragment(business.get("description") or "", max_length=180),
+            "business_logic": sanitize_prompt_fragment(business.get("business_logic") or "", max_length=200),
+            "sales_persona": sanitize_prompt_fragment(business.get("sales_persona") or "", max_length=140),
         },
         "lead": {
-            "user_message": user_message,
-            "current_terms": current_terms,
+            "user_message": sanitize_prompt_fragment(user_message, max_length=220),
+            "current_terms": _compact_terms(current_terms),
             "session_lead": dict((sales_session or {}).get("lead") or {}),
-            "recent_history": list(memory.get("history") or [])[-4:],
+            "recent_history": _history_snippets(memory, limit=3),
         },
         "offers": [
             {
                 "offer_id": row.get("offer_id"),
-                "title": row.get("title"),
-                "summary": row.get("summary"),
-                "scope_of_work": row.get("scope_of_work"),
+                "title": sanitize_prompt_fragment(row.get("title") or "", max_length=80),
+                "summary": sanitize_prompt_fragment(row.get("summary") or "", max_length=120),
+                "scope_of_work": sanitize_prompt_fragment(row.get("scope_of_work") or "", max_length=140),
                 "price": row.get("price"),
-                "timeline": row.get("timeline"),
-                "conditions": row.get("conditions", []),
+                "timeline": sanitize_prompt_fragment(row.get("timeline") or "", max_length=80),
+                "conditions": sanitize_prompt_list(row.get("conditions", []), limit=3, max_item_length=80),
             }
             for row in offers
         ],
@@ -56,7 +57,7 @@ def select_offer_with_llm(
             "Return JSON only."
         ),
         prompt_payload=prompt,
-        tier="smart",
+        tier="balanced",
     )
     if not parsed:
         return {}
@@ -85,18 +86,21 @@ def interpret_negotiation_with_llm(
     prompt = {
         "task": "Interpret this commercial negotiation message in a service-sales deal.",
         "sender": sender,
-        "message": message,
-        "current_terms": current_terms,
+        "message": sanitize_prompt_fragment(message, max_length=260),
+        "current_terms": _compact_terms(current_terms),
         "business": {
             "name": business.get("name"),
-            "business_logic": business.get("business_logic"),
-            "sales_persona": business.get("sales_persona"),
-            "policies": business.get("policies"),
+            "business_logic": sanitize_prompt_fragment(business.get("business_logic") or "", max_length=180),
+            "sales_persona": sanitize_prompt_fragment(business.get("sales_persona") or "", max_length=140),
+            "policies": _compact_policies(business.get("policies") or {}),
         },
         "session": {
-            "lead": dict((sales_session or {}).get("lead") or {}),
-            "negotiation": dict((sales_session or {}).get("negotiation") or {}),
-            "recent_history": list(memory.get("history") or [])[-5:],
+            "lead": _compact_terms(dict((sales_session or {}).get("lead") or {})),
+            "negotiation": {
+                "rounds": int(((sales_session or {}).get("negotiation") or {}).get("rounds") or 0),
+                "status": str((((sales_session or {}).get("negotiation") or {}).get("status") or "")),
+            },
+            "recent_history": _history_snippets(memory, limit=3),
         },
         "rules": [
             "Do not invent commercial terms that are not implied by the message.",
@@ -121,7 +125,7 @@ def interpret_negotiation_with_llm(
             "Extract structured commercial meaning from the message. Return JSON only."
         ),
         prompt_payload=prompt,
-        tier="smart",
+        tier=_negotiation_tier(message),
     )
     if not parsed:
         return {}
@@ -138,7 +142,7 @@ def interpret_negotiation_with_llm(
     if timeline:
         normalized["timeline"] = timeline
     scope = str(parsed.get("scope_of_work") or "").strip()
-    if scope:
+    if scope and not is_weak_scope_signal(scope):
         normalized["scope_of_work"] = scope
     conditions = parsed.get("conditions") or []
     if isinstance(conditions, list):
@@ -165,3 +169,55 @@ def _call_json(*, system_message: str, prompt_payload: Dict[str, Any], tier: str
         return {}
     parsed = safe_parse_json(raw)
     return parsed if isinstance(parsed, dict) else {}
+
+
+def _history_snippets(memory: Dict[str, Any], *, limit: int) -> List[Dict[str, Any]]:
+    snippets: List[Dict[str, Any]] = []
+    for row in list(memory.get("history") or [])[-limit:]:
+        content = sanitize_prompt_fragment(row.get("content") or "", max_length=140)
+        if not content:
+            continue
+        snippets.append({"role": row.get("role"), "content": content})
+    return snippets
+
+
+def _compact_terms(terms: Dict[str, Any] | Any) -> Dict[str, Any]:
+    if not terms or not isinstance(terms, dict):
+        return {}
+    compact: Dict[str, Any] = {}
+    for key in ("scope_of_work", "timeline", "service_needed", "timeline_signal", "budget_signal"):
+        value = sanitize_prompt_fragment(terms.get(key) or "", max_length=120)
+        if value:
+            compact[key] = value
+    if terms.get("price") not in (None, ""):
+        compact["price"] = terms.get("price")
+    for key in ("conditions", "qualification_notes"):
+        values = sanitize_prompt_list(terms.get(key) or [], limit=3, max_item_length=80)
+        if values:
+            compact[key] = values
+    return compact
+
+
+def _compact_policies(policies: Dict[str, Any] | Any) -> Dict[str, Any]:
+    if not isinstance(policies, dict):
+        text = sanitize_prompt_fragment(policies, max_length=120)
+        return {"summary": text} if text else {}
+    compact: Dict[str, Any] = {}
+    for key, value in list((policies or {}).items())[:5]:
+        if isinstance(value, list):
+            compact[str(key)] = sanitize_prompt_list(value, limit=3, max_item_length=80)
+        elif isinstance(value, dict):
+            compact[str(key)] = {
+                str(inner_key): sanitize_prompt_fragment(inner_value, max_length=80)
+                for inner_key, inner_value in list(value.items())[:3]
+            }
+        else:
+            compact[str(key)] = sanitize_prompt_fragment(value, max_length=100)
+    return compact
+
+
+def _negotiation_tier(message: str) -> str:
+    features = detect_message_features(message)
+    if features.get("mixed_intent") or features.get("clarification_signal") or features.get("question_signal"):
+        return "smart"
+    return "balanced"

@@ -1,0 +1,25 @@
+{
+  "generated_at": "2026-04-04T04:05:35.655433+00:00",
+  "customer_phone": "whatsapp:+919100000001",
+  "provider_phone": "whatsapp:+919200000001",
+  "business_phone": "whatsapp:+919300000001",
+  "paths": {
+    "session_dir": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation",
+    "customer_whatsapp_log": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\customer_whatsapp.jsonl",
+    "provider_whatsapp_log": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\provider_whatsapp.jsonl",
+    "provider_workspace_log": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\provider_workspace.jsonl",
+    "openai_chat_log": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\openai_chat.jsonl",
+    "openai_planner_log": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\openai_planner.jsonl",
+    "openai_response_plan": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\openai_response_plan.json",
+    "media_dir": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\media",
+    "media_index": "simlab\\sessions\\20260404T040533Z_media_messy_plumbing_automation\\media_index.json"
+  },
+  "notes": {
+    "customer_interface": "Customer-side mock WhatsApp conversation log.",
+    "provider_whatsapp_interface": "Provider-side WhatsApp notifications sent by the system.",
+    "provider_workspace_interface": "Provider workspace decisions and queue-style events.",
+    "openai_chat_interface": "OpenAI-style chat requests and responses emitted by SimLab.",
+    "openai_response_plan": "Optional operator-authored response overrides. Keys: chat, planner.",
+    "media_interface": "Session-scoped Meta-style media registry used by the live mock API."
+  }
+}

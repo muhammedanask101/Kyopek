@@ -1,0 +1,2521 @@
+{
+  "scenario": "autonomous_full_terms_close",
+  "description": "Production-shaped close path with customer WhatsApp, provider workspace approval, and public signing but no operator tool injection.",
+  "generated_at": "2026-04-04T03:05:48.192931+00:00",
+  "business": {
+    "business_id": "biz_default",
+    "name": "SimLab Services",
+    "whatsapp_number": "whatsapp:+919300000001",
+    "provider_phone": "whatsapp:+919200000001"
+  },
+  "interfaces": {
+    "session_label": "20260404T030548Z_autonomous_full_terms_close",
+    "session_dir": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close",
+    "customer_whatsapp_log": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\customer_whatsapp.jsonl",
+    "provider_whatsapp_log": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\provider_whatsapp.jsonl",
+    "provider_workspace_log": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\provider_workspace.jsonl",
+    "openai_chat_log": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\openai_chat.jsonl",
+    "openai_planner_log": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\openai_planner.jsonl",
+    "openai_response_plan": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\openai_response_plan.json",
+    "media_dir": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\media",
+    "media_index": "simlab\\sessions\\20260404T030548Z_autonomous_full_terms_close\\media_index.json"
+  },
+  "assertions": [
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_ready_early",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "provider_approved",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "confirmation_pending",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "contract_fetch_success",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "contract_signed",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "agreement_created",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "name": "signed_state",
+      "passed": true,
+      "detail": ""
+    }
+  ],
+  "assertion_summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "steps": [
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "provider_decision",
+      "success": true,
+      "kind": "external_provider_workspace",
+      "detail": "approve",
+      "payload": {
+        "agreement_id": "agr_078f2b310212"
+      }
+    },
+    {
+      "action": "customer_message",
+      "success": true,
+      "kind": "external_customer",
+      "detail": "Yes, this works. Please send the contract.",
+      "payload": {
+        "phone": "whatsapp:+919100000001"
+      }
+    },
+    {
+      "action": "fetch_contract",
+      "success": true,
+      "kind": "public_contract_route",
+      "detail": "agr_078f2b310212",
+      "payload": {}
+    },
+    {
+      "action": "sign_contract",
+      "success": true,
+      "kind": "public_contract_signature",
+      "detail": "agr_078f2b310212",
+      "payload": {}
+    }
+  ],
+  "agreements": [
+    {
+      "agreement_id": "agr_078f2b310212",
+      "client_phone": "whatsapp:+919100000001",
+      "state": "signed",
+      "current_version": 2,
+      "negotiation_rounds": 1,
+      "updated_at": "2026-04-04T03:05:48.192580+00:00",
+      "signing": {
+        "contract_link": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+        "signed_at": "2026-04-04T03:05:48.190077+00:00"
+      },
+      "contract_readiness": {
+        "ready": true,
+        "score": 0.92,
+        "pending_items": [],
+        "risk_flags": []
+      },
+      "ambiguity_flags": [],
+      "assumption_flags": [],
+      "evidence_summary": {
+        "entries": 6,
+        "unsigned_promise_count": 0,
+        "caution_flags": [],
+        "unsigned_promises": [],
+        "updated_at": "2026-04-04T03:05:48.192578+00:00"
+      }
+    }
+  ],
+  "change_orders": [],
+  "workspace": {
+    "summary": {
+      "clients_total": 1,
+      "manual_override_total": 0,
+      "pending_provider_reviews": 0,
+      "pending_change_orders": 0,
+      "active_conversations": 1,
+      "signed_agreements": 1
+    },
+    "conversation": {
+      "client": {
+        "phone": "whatsapp:+919100000001",
+        "last_message": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+        "last_message_role": "assistant",
+        "last_message_at": "2026-04-04T03:05:48.186889+00:00",
+        "last_inbound_at": "2026-04-04T03:05:48.175386+00:00",
+        "last_user_interaction_at": "2026-04-04T03:05:48.175386+00:00",
+        "last_language": "english",
+        "workflow_stage": "signed",
+        "current_focus": "signed",
+        "agreement": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "signed",
+          "current_version": 2,
+          "updated_at": "2026-04-04T03:05:48.192580+00:00"
+        },
+        "evidence_summary": {
+          "entries": 6,
+          "unsigned_promise_count": 0,
+          "caution_flags": [],
+          "unsigned_promises": [],
+          "updated_at": "2026-04-04T03:05:48.192578+00:00"
+        },
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "messages": [
+        {
+          "role": "user",
+          "content": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+          "created_at": "2026-04-04T03:05:48.162199+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "I can prepare this around Rs 18000.00 with a timeline of 3 days. I'll confirm the final terms before you commit.",
+          "created_at": "2026-04-04T03:05:48.162215+00:00"
+        },
+        {
+          "role": "user",
+          "content": "Yes, this works. Please send the contract.",
+          "created_at": "2026-04-04T03:05:48.186868+00:00"
+        },
+        {
+          "role": "assistant",
+          "content": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+          "created_at": "2026-04-04T03:05:48.186889+00:00"
+        }
+      ],
+      "state": {
+        "workflow": {
+          "name": "agreement_lifecycle",
+          "stage": "signed",
+          "required_slots": [],
+          "filled_slots": {
+            "scope": true,
+            "price": true,
+            "timeline": true,
+            "contractor_phone": true
+          },
+          "next_question": ""
+        },
+        "agreement_context": {
+          "agreement_id": "agr_078f2b310212",
+          "client_phone": "whatsapp:+919100000001",
+          "contractor_phone": "whatsapp:+919200000001",
+          "phase": "signed",
+          "terms": {
+            "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+            "price": 18000.0,
+            "timeline": "3 days",
+            "milestones": [],
+            "materials": [
+              "Need wall painting for two rooms for Rs 18000 in 3 days",
+              "Paint and labour included"
+            ],
+            "conditions": [
+              "Paint and labour included",
+              "Approved as proposed"
+            ],
+            "deliverables": [
+              "50% advance and 50% on completion"
+            ],
+            "exclusions": [
+              "Exclude ceiling repair"
+            ],
+            "client_responsibilities": [
+              "Client provides site access during the day"
+            ],
+            "provider_responsibilities": [
+              "Bring paint and tools",
+              "Protect nearby fixtures before work",
+              "Paint and labour included"
+            ],
+            "assumptions": [],
+            "payment_terms": [
+              "50% advance and 50% on completion"
+            ],
+            "cancellation_terms": [],
+            "warranty": "7 day warranty",
+            "availability_window": "",
+            "validity_window": ""
+          },
+          "updated_at": "2026-04-04T03:05:48.185987+00:00",
+          "state": "signed",
+          "contract_context": {
+            "template_version": "default_v1",
+            "agreement_id": "agr_078f2b310212",
+            "version_number": 2,
+            "generated_at": "2026-04-04T03:05:48.182915+00:00",
+            "summary": "Simulated dispute-prevention review completed.",
+            "headline": "Clarify the commercial meaning before signature.",
+            "juristic_lenses": [
+              {
+                "code": "avoid_gharar",
+                "label": "Avoid ambiguity and hidden uncertainty",
+                "inspiration": "Classical juristic concern with gharar and jahalah",
+                "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+              },
+              {
+                "code": "la_darar",
+                "label": "Prevent future harm before it materializes",
+                "inspiration": "The legal maxim la darar wa la dirar",
+                "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+              },
+              {
+                "code": "yaqin_over_shakk",
+                "label": "Replace doubt with explicit certainty",
+                "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+              },
+              {
+                "code": "maqasid_and_consequences",
+                "label": "Judge terms by consequences and preservation of interests",
+                "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+              },
+              {
+                "code": "precise_disagreement_point",
+                "label": "Isolate the exact point of disagreement",
+                "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+              },
+              {
+                "code": "defined_terms_and_intention",
+                "label": "Define terms and intentions precisely",
+                "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+              },
+              {
+                "code": "custom_must_be_named",
+                "label": "Do not rely on custom if it matters but is unstated",
+                "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+              }
+            ],
+            "sections": [
+              {
+                "title": "Agreement Summary",
+                "type": "summary",
+                "body": "SimLab Services will deliver Need wall painting for two rooms for Rs 18000 in 3 days for Rs 18000.00 within 3 days."
+              },
+              {
+                "title": "Scope Of Work",
+                "type": "clauses",
+                "items": [
+                  "Service to be delivered: Need wall painting for two rooms for Rs 18000 in 3 days",
+                  "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                  "Deliverable or completion standard: 50% advance and 50% on completion"
+                ]
+              },
+              {
+                "title": "Price And Commercial Terms",
+                "type": "clauses",
+                "items": [
+                  "Final agreed price: Rs 18000.00",
+                  "The signed version controls the commercial commitment between both parties.",
+                  "Specific commercial condition: Paint and labour included",
+                  "Specific commercial condition: Approved as proposed",
+                  "Payment term: 50% advance and 50% on completion"
+                ]
+              },
+              {
+                "title": "Timeline And Delivery",
+                "type": "clauses",
+                "items": [
+                  "Target timeline: 3 days",
+                  "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                ]
+              },
+              {
+                "title": "Materials And Inputs",
+                "type": "clauses",
+                "items": [
+                  "Material or input: Need wall painting for two rooms for Rs 18000 in 3 days",
+                  "Material or input: Paint and labour included"
+                ]
+              },
+              {
+                "title": "Responsibilities And Dependencies",
+                "type": "clauses",
+                "items": [
+                  "Service provider responsibility: Bring paint and tools",
+                  "Service provider responsibility: Protect nearby fixtures before work",
+                  "Service provider responsibility: Paint and labour included",
+                  "Client responsibility: Client provides site access during the day"
+                ]
+              },
+              {
+                "title": "Explicit Exclusions",
+                "type": "clauses",
+                "items": [
+                  "Excluded unless separately approved: Exclude ceiling repair"
+                ]
+              },
+              {
+                "title": "Warranty And Change Risk",
+                "type": "clauses",
+                "items": [
+                  "Warranty or support commitment: 7 day warranty"
+                ]
+              },
+              {
+                "title": "Change Control And Dispute Prevention",
+                "type": "clauses",
+                "items": [
+                  "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                  "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                  "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                ]
+              },
+              {
+                "title": "Negotiated Amendments",
+                "type": "clauses",
+                "items": [
+                  "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed'].",
+                  "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included'].",
+                  "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+                ]
+              },
+              {
+                "title": "Business Policies",
+                "type": "text",
+                "body": "Changes after signature require a formal change order."
+              }
+            ],
+            "amendments": [
+              {
+                "field": "conditions",
+                "from": [
+                  "Paint and labour included"
+                ],
+                "to": [
+                  "Paint and labour included",
+                  "Approved as proposed"
+                ],
+                "summary": "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed']."
+              },
+              {
+                "field": "materials",
+                "from": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "to": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days",
+                  "Paint and labour included"
+                ],
+                "summary": "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included']."
+              },
+              {
+                "field": "provider_responsibilities",
+                "from": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work"
+                ],
+                "to": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work",
+                  "Paint and labour included"
+                ],
+                "summary": "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+              }
+            ],
+            "client_brief": {
+              "headline": "Clarify the commercial meaning before signature.",
+              "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+              "key_points": [
+                "Scope: Need wall painting for two rooms for Rs 18000 in 3 days",
+                "Price: Rs 18000.00",
+                "Timeline: 3 days"
+              ]
+            },
+            "ambiguity_prevention": {
+              "flags": [],
+              "questions": []
+            },
+            "assumption_detection": {
+              "flags": [],
+              "questions": [],
+              "obligations": {
+                "service_provider": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work",
+                  "Paint and labour included"
+                ],
+                "client": [
+                  "Client provides site access during the day"
+                ],
+                "shared_dependencies": [
+                  "Dependencies affecting price or timeline should be explicit."
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ]
+              }
+            },
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "engagement_policy": {
+              "followup_allowed": true,
+              "validity_window": "",
+              "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+              "nudge_style": "consultative and specific"
+            },
+            "policy_signals": [],
+            "progression_risk": {
+              "mode": "move_forward",
+              "score": 0.24,
+              "rationale": "The deal appears clear enough to continue.",
+              "top_questions": [],
+              "evidence_gaps": [],
+              "caution_flags": []
+            },
+            "readiness": {
+              "ready": true,
+              "score": 0.92,
+              "pending_items": [],
+              "explained_items": [
+                "The latest approved version should be treated as binding."
+              ],
+              "risk_flags": [],
+              "next_questions": [],
+              "last_reviewed_at": "2026-04-04T03:05:48.182915+00:00"
+            }
+          }
+        },
+        "sales_session": {
+          "session_id": "sess_6d9481ca7c62",
+          "status": "won",
+          "current_focus": "signed",
+          "lead": {
+            "summary": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+            "service_needed": "Need wall painting for two rooms for Rs 18000 in 3 days",
+            "budget_signal": "18000.0",
+            "timeline_signal": "3 days",
+            "questions": [],
+            "objections": [
+              "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty."
+            ]
+          },
+          "active_agreement_id": "agr_078f2b310212",
+          "active_offer": {
+            "title": "Room Painting",
+            "provider_approved": true,
+            "presented_to_client": true,
+            "client_status": "signed",
+            "terms": {
+              "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+              "price": 18000.0,
+              "timeline": "3 days",
+              "milestones": [],
+              "materials": [
+                "Need wall painting for two rooms for Rs 18000 in 3 days",
+                "Paint and labour included"
+              ],
+              "conditions": [
+                "Paint and labour included",
+                "Approved as proposed"
+              ],
+              "deliverables": [
+                "50% advance and 50% on completion"
+              ],
+              "exclusions": [
+                "Exclude ceiling repair"
+              ],
+              "client_responsibilities": [
+                "Client provides site access during the day"
+              ],
+              "provider_responsibilities": [
+                "Bring paint and tools",
+                "Protect nearby fixtures before work",
+                "Paint and labour included"
+              ],
+              "assumptions": [],
+              "payment_terms": [
+                "50% advance and 50% on completion"
+              ],
+              "cancellation_terms": [],
+              "warranty": "7 day warranty",
+              "availability_window": "",
+              "validity_window": ""
+            },
+            "updated_at": "2026-04-04T03:05:48.185992+00:00"
+          },
+          "provider_consultation": {
+            "status": "responded",
+            "reason": "negotiation",
+            "awaiting_since": "2026-04-04T03:05:48.160409+00:00"
+          },
+          "negotiation": {
+            "rounds": 1,
+            "awaiting_party": "provider",
+            "latest_client_position": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+            "latest_provider_position": ""
+          },
+          "contract_review": {
+            "ready_for_signing": true,
+            "score": 0.92,
+            "pending_items": [],
+            "next_questions": [],
+            "headline": "Clarify the commercial meaning before signature.",
+            "summary": "Simulated dispute-prevention review completed.",
+            "risk_flags": [],
+            "ambiguity_flags": [],
+            "ambiguity_questions": [],
+            "assumption_flags": [],
+            "assumption_questions": [],
+            "consent_checklist": [
+              "Provider approved the latest terms.",
+              "Client had a chance to review assumptions and exclusions.",
+              "The latest version captures all agreed changes."
+            ],
+            "policy_signals": []
+          },
+          "signing": {
+            "contract_terms_url": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+            "contract_sent_at": "2026-04-04T03:05:48.185993+00:00",
+            "prepared_for_version": 2,
+            "signed_at": "2026-04-04T03:05:48.190077+00:00"
+          },
+          "meta": {
+            "last_user_role": "customer",
+            "last_user_message": "Yes, this works. Please send the contract.",
+            "last_agent_reply": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version."
+          }
+        },
+        "last_language": "english",
+        "manual_override": {
+          "active": false,
+          "updated_at": null,
+          "updated_by": "",
+          "note": ""
+        }
+      },
+      "agreements": [
+        {
+          "agreement_id": "agr_078f2b310212",
+          "state": "signed",
+          "current_version": 2,
+          "updated_at": "2026-04-04T03:05:48.192580+00:00",
+          "contract_ready": true,
+          "contract_summary": "Simulated dispute-prevention review completed.",
+          "contract_link": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+          "evidence_summary": {
+            "entries": 6,
+            "unsigned_promise_count": 0,
+            "caution_flags": [],
+            "unsigned_promises": [],
+            "updated_at": "2026-04-04T03:05:48.192578+00:00"
+          },
+          "evidence_graph": {
+            "agreement_id": "agr_078f2b310212",
+            "state": "signed",
+            "nodes": [
+              {
+                "id": "evid_8d86b45a9c5f",
+                "type": "draft_created",
+                "title": "Agreement draft agr_078f2b310212",
+                "role": "agent",
+                "created_at": "2026-04-04T03:05:48.156628+00:00"
+              },
+              {
+                "id": "evid_41d575b8c1f1",
+                "type": "negotiation_event",
+                "title": "Negotiation event negot_a65b341284cd",
+                "role": "client",
+                "created_at": "2026-04-04T03:05:48.158925+00:00"
+              },
+              {
+                "id": "evid_58bd6edc7470",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:48.162348+00:00"
+              },
+              {
+                "id": "evid_c9790c5dac65",
+                "type": "client_message",
+                "title": "Inbound message",
+                "role": "customer",
+                "created_at": "2026-04-04T03:05:48.176111+00:00"
+              },
+              {
+                "id": "evid_34818ddeff41",
+                "type": "contract_review_opened",
+                "title": "Contract review and signing opened",
+                "role": "agent",
+                "created_at": "2026-04-04T03:05:48.185965+00:00"
+              },
+              {
+                "id": "evid_97e456ebf01f",
+                "type": "assistant_message",
+                "title": "Agent reply",
+                "role": "assistant",
+                "created_at": "2026-04-04T03:05:48.187037+00:00"
+              }
+            ],
+            "edges": [],
+            "summary": {
+              "evidence_entries": 6,
+              "negotiation_events": 1,
+              "change_orders": 0,
+              "unsigned_promise_count": 0
+            },
+            "unsigned_promises": [],
+            "caution_flags": []
+          }
+        }
+      ],
+      "client_intelligence": {
+        "requirements": {},
+        "client_profile": {},
+        "service_provider_cautions": [],
+        "learned_advantages": []
+      },
+      "provider_brief": {
+        "generated_at": "2026-04-04T03:05:48.196630+00:00",
+        "client": {
+          "phone": "whatsapp:+919100000001",
+          "language_style": "english",
+          "workflow_stage": "signed",
+          "current_focus": "signed",
+          "responsiveness": "unknown",
+          "negotiation_style": "unknown"
+        },
+        "agreement": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "signed",
+          "current_version": 2,
+          "updated_at": "2026-04-04T03:05:48.192580+00:00",
+          "contract_link": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8"
+        },
+        "requirements": {
+          "service_needed": "Need wall painting for two rooms for Rs 18000 in 3 days",
+          "timeline_signal": "3 days",
+          "budget_signal": "Rs 18000.00"
+        },
+        "terms": {
+          "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+          "price": 18000.0,
+          "timeline": "3 days",
+          "milestones": [],
+          "materials": [
+            "Need wall painting for two rooms for Rs 18000 in 3 days",
+            "Paint and labour included"
+          ],
+          "conditions": [
+            "Paint and labour included",
+            "Approved as proposed"
+          ],
+          "deliverables": [
+            "50% advance and 50% on completion"
+          ],
+          "exclusions": [
+            "Exclude ceiling repair"
+          ],
+          "client_responsibilities": [
+            "Client provides site access during the day"
+          ],
+          "provider_responsibilities": [
+            "Bring paint and tools",
+            "Protect nearby fixtures before work",
+            "Paint and labour included"
+          ],
+          "assumptions": [],
+          "payment_terms": [
+            "50% advance and 50% on completion"
+          ],
+          "cancellation_terms": [],
+          "warranty": "7 day warranty",
+          "availability_window": "",
+          "validity_window": ""
+        },
+        "contract_sections": [
+          {
+            "title": "Agreement Summary",
+            "type": "summary",
+            "body": "SimLab Services will deliver Need wall painting for two rooms for Rs 18000 in 3 days for Rs 18000.00 within 3 days."
+          },
+          {
+            "title": "Scope Of Work",
+            "type": "clauses",
+            "items": [
+              "Service to be delivered: Need wall painting for two rooms for Rs 18000 in 3 days",
+              "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+              "Deliverable or completion standard: 50% advance and 50% on completion"
+            ]
+          },
+          {
+            "title": "Price And Commercial Terms",
+            "type": "clauses",
+            "items": [
+              "Final agreed price: Rs 18000.00",
+              "The signed version controls the commercial commitment between both parties.",
+              "Specific commercial condition: Paint and labour included",
+              "Specific commercial condition: Approved as proposed",
+              "Payment term: 50% advance and 50% on completion"
+            ]
+          },
+          {
+            "title": "Timeline And Delivery",
+            "type": "clauses",
+            "items": [
+              "Target timeline: 3 days",
+              "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+            ]
+          },
+          {
+            "title": "Materials And Inputs",
+            "type": "clauses",
+            "items": [
+              "Material or input: Need wall painting for two rooms for Rs 18000 in 3 days",
+              "Material or input: Paint and labour included"
+            ]
+          },
+          {
+            "title": "Responsibilities And Dependencies",
+            "type": "clauses",
+            "items": [
+              "Service provider responsibility: Bring paint and tools",
+              "Service provider responsibility: Protect nearby fixtures before work",
+              "Service provider responsibility: Paint and labour included",
+              "Client responsibility: Client provides site access during the day"
+            ]
+          },
+          {
+            "title": "Explicit Exclusions",
+            "type": "clauses",
+            "items": [
+              "Excluded unless separately approved: Exclude ceiling repair"
+            ]
+          },
+          {
+            "title": "Warranty And Change Risk",
+            "type": "clauses",
+            "items": [
+              "Warranty or support commitment: 7 day warranty"
+            ]
+          },
+          {
+            "title": "Change Control And Dispute Prevention",
+            "type": "clauses",
+            "items": [
+              "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+              "Only the latest approved contract version and recorded amendments should be treated as binding.",
+              "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+            ]
+          },
+          {
+            "title": "Negotiated Amendments",
+            "type": "clauses",
+            "items": [
+              "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed'].",
+              "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included'].",
+              "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+            ]
+          },
+          {
+            "title": "Business Policies",
+            "type": "text",
+            "body": "Changes after signature require a formal change order."
+          }
+        ],
+        "amendments": [
+          {
+            "field": "conditions",
+            "from": [
+              "Paint and labour included"
+            ],
+            "to": [
+              "Paint and labour included",
+              "Approved as proposed"
+            ],
+            "summary": "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed']."
+          },
+          {
+            "field": "materials",
+            "from": [
+              "Need wall painting for two rooms for Rs 18000 in 3 days"
+            ],
+            "to": [
+              "Need wall painting for two rooms for Rs 18000 in 3 days",
+              "Paint and labour included"
+            ],
+            "summary": "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included']."
+          },
+          {
+            "field": "provider_responsibilities",
+            "from": [
+              "Bring paint and tools",
+              "Protect nearby fixtures before work"
+            ],
+            "to": [
+              "Bring paint and tools",
+              "Protect nearby fixtures before work",
+              "Paint and labour included"
+            ],
+            "summary": "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+          }
+        ],
+        "clarity": {
+          "headline": "Clarify the commercial meaning before signature.",
+          "summary": "Simulated dispute-prevention review completed.",
+          "ready_for_signing": true,
+          "score": 0.92,
+          "pending_items": [],
+          "next_questions": [],
+          "ambiguity_flags": [],
+          "ambiguity_questions": [],
+          "assumption_flags": [],
+          "assumption_questions": [],
+          "responsibilities": {
+            "service_provider": [
+              "Bring paint and tools",
+              "Protect nearby fixtures before work",
+              "Paint and labour included"
+            ],
+            "client": [
+              "Client provides site access during the day"
+            ],
+            "shared_dependencies": [
+              "Dependencies affecting price or timeline should be explicit."
+            ],
+            "exclusions": [
+              "Exclude ceiling repair"
+            ]
+          },
+          "consent_checklist": [
+            "Provider approved the latest terms.",
+            "Client had a chance to review assumptions and exclusions.",
+            "The latest version captures all agreed changes."
+          ],
+          "policy_signals": [],
+          "progression_risk": {
+            "mode": "move_forward",
+            "score": 0.24,
+            "rationale": "The deal appears clear enough to continue.",
+            "top_questions": [],
+            "evidence_gaps": [],
+            "caution_flags": []
+          }
+        },
+        "evidence": {
+          "summary": {
+            "entries": 6,
+            "unsigned_promise_count": 0,
+            "change_order_count": 0,
+            "media_count": 0
+          },
+          "unsigned_promises": [],
+          "caution_flags": [],
+          "graph_summary": {
+            "evidence_entries": 6,
+            "negotiation_events": 1,
+            "change_orders": 0,
+            "unsigned_promise_count": 0
+          },
+          "media_summaries": []
+        },
+        "guidance": {
+          "service_provider_cautions": [],
+          "learned_advantages": [],
+          "client_profile": {}
+        },
+        "change_orders": []
+      },
+      "media_assets": [],
+      "change_orders": []
+    }
+  },
+  "transcript": [
+    {
+      "role": "user",
+      "content": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+      "created_at": "2026-04-04T03:05:48.162199+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I can prepare this around Rs 18000.00 with a timeline of 3 days. I'll confirm the final terms before you commit.",
+      "created_at": "2026-04-04T03:05:48.162215+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "I can prepare this around Rs 18000.00 with a timeline of 3 days. I'll confirm the final terms before you commit.",
+      "created_at": "2026-04-04T03:05:48.163547+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "assistant",
+      "content": "Simulated contextual message.",
+      "created_at": "2026-04-04T03:05:48.171620+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "assistant",
+      "content": "You're all set to review and sign here: http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+      "created_at": "2026-04-04T03:05:48.185633+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "user",
+      "content": "Yes, this works. Please send the contract.",
+      "created_at": "2026-04-04T03:05:48.186868+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+      "created_at": "2026-04-04T03:05:48.186889+00:00",
+      "source": "chat_history"
+    },
+    {
+      "role": "assistant",
+      "content": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+      "created_at": "2026-04-04T03:05:48.188112+00:00",
+      "source": "provider_outbound"
+    },
+    {
+      "role": "assistant",
+      "content": "Your contract has been digitally signed and confirmed. Reference: agr_078f2b310212.",
+      "created_at": "2026-04-04T03:05:48.191293+00:00",
+      "source": "provider_outbound"
+    }
+  ],
+  "outbound_messages": [
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.1",
+      "text": "I can prepare this around Rs 18000.00 with a timeline of 3 days. I'll confirm the final terms before you commit.",
+      "created_at": "2026-04-04T03:05:48.163547+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.2",
+      "text": "Simulated contextual message.",
+      "created_at": "2026-04-04T03:05:48.171620+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.3",
+      "text": "You're all set to review and sign here: http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+      "created_at": "2026-04-04T03:05:48.185633+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.4",
+      "text": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+      "created_at": "2026-04-04T03:05:48.188112+00:00"
+    },
+    {
+      "success": true,
+      "provider": "meta-sim",
+      "to": "whatsapp:+919100000001",
+      "from": "whatsapp:+919300000001",
+      "message_id": "wamid.sim.5",
+      "text": "Your contract has been digitally signed and confirmed. Reference: agr_078f2b310212.",
+      "created_at": "2026-04-04T03:05:48.191293+00:00"
+    }
+  ],
+  "automation": {
+    "events": [],
+    "log": [],
+    "runs": []
+  },
+  "llm": {
+    "raw_calls": [
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': '', 'stage': '', 'required_slots': [], 'filled_slots': {}, 'next_question': ''}, 'agreement_context': {'agreement_id': '', 'client_phone': '', 'contractor_phone': "
+      },
+      {
+        "system": "You are a commercial matching engine for a service-sales agent. Choose the best starting offer for this lead from the provided default offers. Return JSON only.",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Pick the best default offer for this lead. Choose the closest commercial starting point, not the cheapest by default.\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_078f2b310212', 'state': 'draft_created', 'current_version': 1, 'negotiation_rounds': 0}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-end test"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'draft_created', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], 'next_"
+      },
+      {
+        "system": "You are a commercial negotiation parser for a service business agent. Extract structured commercial meaning from the message. Return JSON only.",
+        "tier": "smart",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Interpret this commercial negotiation message in a service-sales deal.\", \"sender\": \"client\", \"message\": \"Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provid"
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"provider\", \"purpose\": \"provider_negotiation\", \"style\": \"english\", \"business\": {\"name\": null, \"description\": null, \"business_logic\": null, \"sales_persona\": null, \"policies\": null, \"contract_terms_url\": null}"
+      },
+      {
+        "system": "You are the live WhatsApp sales representative for a service business.\nSound human, commercially sharp, warm, and specific.\nYou are the face of the service provider and should redu",
+        "tier": "smart",
+        "json_mode": false,
+        "user_preview": "{\"audience_role\": \"customer\", \"requested_style\": \"english\", \"latest_user_message\": \"Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. "
+      },
+      {
+        "system": "You are a commercial negotiation parser for a service business agent. Extract structured commercial meaning from the message. Return JSON only.",
+        "tier": "smart",
+        "json_mode": true,
+        "user_preview": "{\"task\": \"Interpret this commercial negotiation message in a service-sales deal.\", \"sender\": \"service_provider\", \"message\": \"Approved as proposed. Paint and labour included.\", \"current_terms\": {\"scope_of_work\": \"Need wal"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_078f2b310212', 'state': 'contractor_approved', 'current_version': 2, 'negotiation_rounds': 1}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-en"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'contractor_approved', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], "
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"client\", \"purpose\": \"present_offer\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, documen"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'contractor_approved', 'required_slots': [], 'filled_slots': {'scope': True, 'price': True, 'timeline': True, 'contractor_phone': T"
+      },
+      {
+        "system": "You are a dispute-prevention analyst for a service-contract AI agent.\nReason with the discipline of Muslim jurists and philosophers as design inspiration, not as decorative citatio",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'agreement': {'agreement_id': 'agr_078f2b310212', 'state': 'contractor_approved', 'current_version': 2, 'negotiation_rounds': 1}, 'business': {'name': 'SimLab Services', 'description': 'Simulation business for end-to-en"
+      },
+      {
+        "system": "You are a progression risk engine for a dispute-preventive service sales agent.\nDecide whether the agent should ask, infer, or move_forward.\nReturn JSON with keys mode, score, rati",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'stage': 'contractor_approved', 'latest_message': '', 'readiness': {'ready': True, 'score': 0.92, 'pending_items': [], 'explained_items': ['The latest approved version should be treated as binding.'], 'risk_flags': [], "
+      },
+      {
+        "system": "Write a WhatsApp-ready message for a service business conversation.\nIf the audience is a client, sound like a polished human sales operator.\nIf the audience is the provider, sound ",
+        "tier": "balanced",
+        "json_mode": false,
+        "user_preview": "{\"audience\": \"client\", \"purpose\": \"signing\", \"style\": \"english\", \"business\": {\"name\": \"SimLab Services\", \"description\": \"Simulation business for end-to-end testing.\", \"business_logic\": \"Sell consultatively, document clea"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['payment -> 50% advance and 50% on completion; exclusions -> Exclude ceiling repair; client responsibilities -> Client provides site access during the day; deliverables -> 50% advance and 50% on completion; c"
+      },
+      {
+        "system": "You are generating provider-facing client intelligence for a service deal workspace.\nReturn one JSON object with keys requirements, client_profile, service_provider_cautions, learn",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'phone': 'whatsapp:+919100000001', 'workflow': {'name': 'agreement_lifecycle', 'stage': 'signed', 'required_slots': [], 'filled_slots': {'scope': True, 'price': True, 'timeline': True, 'contractor_phone': True}, 'next_q"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['payment -> 50% advance and 50% on completion; exclusions -> Exclude ceiling repair; client responsibilities -> Client provides site access during the day; deliverables -> 50% advance and 50% on completion; c"
+      },
+      {
+        "system": "Review the evidence claims against the final signed service terms.\nReturn JSON with keys unsigned_promises and caution_flags.\nOnly flag a claim as unsigned_promises if it sounds li",
+        "tier": "balanced",
+        "json_mode": true,
+        "user_preview": "{'claims': ['payment -> 50% advance and 50% on completion; exclusions -> Exclude ceiling repair; client responsibilities -> Client provides site access during the day; deliverables -> 50% advance and 50% on completion; c"
+      }
+    ],
+    "planner_calls": [
+      {
+        "tier": "smart",
+        "second_pass": false,
+        "user_preview": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty."
+      }
+    ]
+  },
+  "activity": {
+    "events": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty."
+        },
+        "created_at": "2026-04-04T03:05:48.146675+00:00",
+        "_id": "interaction_events_3a8c80f03c63"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "draft_created",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:05:48.154156+00:00",
+        "_id": "interaction_events_282b397764f4"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "negotiation",
+          "metadata": {}
+        },
+        "created_at": "2026-04-04T03:05:48.159067+00:00",
+        "_id": "interaction_events_62646e313ec2"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919200000001",
+        "kind": "message_template_required",
+        "payload": {
+          "notification_type": "negotiation_update"
+        },
+        "created_at": "2026-04-04T03:05:48.160381+00:00",
+        "_id": "interaction_events_d885ef9b8dde"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:48.162553+00:00",
+        "_id": "interaction_events_3586f67db922"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "discovery",
+          "reply": "I can prepare this around Rs 18000.00 with a timeline of 3 days. I'll confirm the final terms before you commit.",
+          "metrics": {
+            "llm_tier": "smart",
+            "analysis_confidence": 0.96,
+            "uncertainty": 0.07,
+            "steps": 2,
+            "complexity": "normal",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "create_agreement_draft",
+            "record_negotiation_event"
+          ]
+        },
+        "created_at": "2026-04-04T03:05:48.162568+00:00",
+        "_id": "interaction_events_3fbc3ae9cf2e"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "negotiation_change",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "version": 2,
+          "diff": {
+            "conditions": {
+              "from": [
+                "Paint and labour included"
+              ],
+              "to": [
+                "Paint and labour included",
+                "Approved as proposed"
+              ]
+            },
+            "materials": {
+              "from": [
+                "Need wall painting for two rooms for Rs 18000 in 3 days"
+              ],
+              "to": [
+                "Need wall painting for two rooms for Rs 18000 in 3 days",
+                "Paint and labour included"
+              ]
+            },
+            "provider_responsibilities": {
+              "from": [
+                "Bring paint and tools",
+                "Protect nearby fixtures before work"
+              ],
+              "to": [
+                "Bring paint and tools",
+                "Protect nearby fixtures before work",
+                "Paint and labour included"
+              ]
+            }
+          }
+        },
+        "created_at": "2026-04-04T03:05:48.167579+00:00",
+        "_id": "interaction_events_d36e1ca3c163"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "contractor_approved",
+          "metadata": {
+            "updated_at": "2026-04-04T03:05:48.167724+00:00"
+          }
+        },
+        "created_at": "2026-04-04T03:05:48.167823+00:00",
+        "_id": "interaction_events_93e8265a5b10"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919200000001",
+        "kind": "contractor_approved",
+        "payload": {
+          "agreement_id": "agr_078f2b310212"
+        },
+        "created_at": "2026-04-04T03:05:48.171927+00:00",
+        "_id": "interaction_events_7b9a7f79b114"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "workspace_provider_decision",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "decision": "approve",
+          "actor_email": "simlab@example.com",
+          "message": "Approved as proposed. Paint and labour included.",
+          "terms": {}
+        },
+        "created_at": "2026-04-04T03:05:48.172944+00:00",
+        "_id": "interaction_events_3e43434a67ed"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "incoming_message",
+        "payload": {
+          "role": "customer",
+          "message": "Yes, this works. Please send the contract."
+        },
+        "created_at": "2026-04-04T03:05:48.179694+00:00",
+        "_id": "interaction_events_9edca22920ce"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "session_state_update",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "state": "confirmation_pending",
+          "metadata": {
+            "last_confirmation": {
+              "mode": "proof",
+              "message_id": "",
+              "timestamp": "2026-04-04T03:05:48.184156+00:00",
+              "text": "YES",
+              "readiness_score": 0.92
+            }
+          }
+        },
+        "created_at": "2026-04-04T03:05:48.184280+00:00",
+        "_id": "interaction_events_8d823686eb84"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "feedback_signal",
+        "payload": {
+          "sentiment": "neutral",
+          "score": 0.0
+        },
+        "created_at": "2026-04-04T03:05:48.187203+00:00",
+        "_id": "interaction_events_0c9364bc351f"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agent_reply",
+        "payload": {
+          "intent": "pending_contractor",
+          "reply": "The client accepted. I opened the contract review window and digital signature step on the final reviewed version.",
+          "metrics": {
+            "llm_tier": "cheap",
+            "analysis_confidence": 0.826,
+            "uncertainty": 0.134,
+            "steps": 1,
+            "complexity": "normal",
+            "goal_progress": 1.0,
+            "reflection_failures": 0,
+            "planner_provider": "None",
+            "planner_model": "None",
+            "second_pass_used": false
+          },
+          "tools": [
+            "confirm_agreement"
+          ]
+        },
+        "created_at": "2026-04-04T03:05:48.187218+00:00",
+        "_id": "interaction_events_dee00d67db46"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "kind": "agreement_state_update",
+        "payload": {
+          "agreement_id": "agr_078f2b310212",
+          "from_state": "confirmation_pending",
+          "to_state": "signed",
+          "metadata": {
+            "contract_link": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+            "last_confirmation": {
+              "mode": "digital_signature",
+              "timestamp": "2026-04-04T03:05:48.190215+00:00",
+              "signer_name": "Sim Customer",
+              "signed_at": "2026-04-04T03:05:48.190077+00:00"
+            }
+          },
+          "context": {
+            "source": "public_contract_window"
+          }
+        },
+        "created_at": "2026-04-04T03:05:48.190329+00:00",
+        "_id": "interaction_events_2c4fa6bbcdd5"
+      }
+    ],
+    "agent_traces": [
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Yes, this works. Please send the contract.",
+        "analysis": {
+          "intent": "pending_contractor",
+          "confidence": 0.826,
+          "uncertainty": 0.134
+        },
+        "strategy": {
+          "llm_tier": "cheap",
+          "complexity": "normal"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft",
+            "record_negotiation_event",
+            "confirm_agreement"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:48.186109+00:00"
+        },
+        "decisions": [
+          {
+            "action": "confirm_agreement",
+            "arguments": {
+              "agreement_id": "agr_078f2b310212",
+              "confirmation_text": "YES",
+              "raw_message": "Yes, this works. Please send the contract."
+            },
+            "rationale": "client_acceptance_route",
+            "confidence": 0.9,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "confirm_agreement",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_078f2b310212",
+              "state": "confirmation_pending",
+              "confirmation": {
+                "mode": "proof",
+                "message_id": "",
+                "timestamp": "2026-04-04T03:05:48.184156+00:00",
+                "text": "YES",
+                "readiness_score": 0.92
+              },
+              "contract_link": "http://simlab.local/contract/agr_078f2b310212?token=gHTmvU9aYanxECUx8OD6VrIMC5ZbYRr8",
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_078f2b310212",
+                "version_number": 2,
+                "generated_at": "2026-04-04T03:05:48.182915+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need wall painting for two rooms for Rs 18000 in 3 days for Rs 18000.00 within 3 days."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need wall painting for two rooms for Rs 18000 in 3 days",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 18000.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Paint and labour included",
+                      "Specific commercial condition: Approved as proposed",
+                      "Payment term: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: 3 days",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Need wall painting for two rooms for Rs 18000 in 3 days",
+                      "Material or input: Paint and labour included"
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Bring paint and tools",
+                      "Service provider responsibility: Protect nearby fixtures before work",
+                      "Service provider responsibility: Paint and labour included",
+                      "Client responsibility: Client provides site access during the day"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Exclude ceiling repair"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 7 day warranty"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Negotiated Amendments",
+                    "type": "clauses",
+                    "items": [
+                      "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed'].",
+                      "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included'].",
+                      "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [
+                  {
+                    "field": "conditions",
+                    "from": [
+                      "Paint and labour included"
+                    ],
+                    "to": [
+                      "Paint and labour included",
+                      "Approved as proposed"
+                    ],
+                    "summary": "Conditions updated from ['Paint and labour included'] to ['Paint and labour included', 'Approved as proposed']."
+                  },
+                  {
+                    "field": "materials",
+                    "from": [
+                      "Need wall painting for two rooms for Rs 18000 in 3 days"
+                    ],
+                    "to": [
+                      "Need wall painting for two rooms for Rs 18000 in 3 days",
+                      "Paint and labour included"
+                    ],
+                    "summary": "Materials updated from ['Need wall painting for two rooms for Rs 18000 in 3 days'] to ['Need wall painting for two rooms for Rs 18000 in 3 days', 'Paint and labour included']."
+                  },
+                  {
+                    "field": "provider_responsibilities",
+                    "from": [
+                      "Bring paint and tools",
+                      "Protect nearby fixtures before work"
+                    ],
+                    "to": [
+                      "Bring paint and tools",
+                      "Protect nearby fixtures before work",
+                      "Paint and labour included"
+                    ],
+                    "summary": "Provider Responsibilities updated from ['Bring paint and tools', 'Protect nearby fixtures before work'] to ['Bring paint and tools', 'Protect nearby fixtures before work', 'Paint and labour included']."
+                  }
+                ],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need wall painting for two rooms for Rs 18000 in 3 days",
+                    "Price: Rs 18000.00",
+                    "Timeline: 3 days"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [],
+                  "questions": []
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Bring paint and tools",
+                      "Protect nearby fixtures before work",
+                      "Paint and labour included"
+                    ],
+                    "client": [
+                      "Client provides site access during the day"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Exclude ceiling repair"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "move_forward",
+                  "score": 0.24,
+                  "rationale": "The deal appears clear enough to continue.",
+                  "top_questions": [],
+                  "evidence_gaps": [],
+                  "caution_flags": []
+                },
+                "readiness": {
+                  "ready": true,
+                  "score": 0.92,
+                  "pending_items": [],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [],
+                  "next_questions": [],
+                  "last_reviewed_at": "2026-04-04T03:05:48.182915+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "confirm_agreement",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.9,
+            "uncertainty": 0.1,
+            "next_hint": "finalize_contract",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "cheap",
+          "analysis_confidence": 0.826,
+          "uncertainty": 0.134,
+          "steps": 1,
+          "complexity": "normal",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:48.187280+00:00",
+        "_id": "agent_traces_feb87aebd03d"
+      },
+      {
+        "business_id": "biz_default",
+        "phone": "whatsapp:+919100000001",
+        "role": "customer",
+        "message": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+        "analysis": {
+          "intent": "discovery",
+          "confidence": 0.96,
+          "uncertainty": 0.07
+        },
+        "strategy": {
+          "llm_tier": "smart",
+          "complexity": "normal"
+        },
+        "goal_tracking": {
+          "goal_type": "deal_progression",
+          "goal_text": "Move the deal safely toward conversion.",
+          "status": "active",
+          "current_plan": [],
+          "completed_steps": [
+            "create_agreement_draft",
+            "record_negotiation_event"
+          ],
+          "progress_score": 1.0,
+          "last_updated_at": "2026-04-04T03:05:48.160549+00:00"
+        },
+        "decisions": [
+          {
+            "action": "create_agreement_draft",
+            "arguments": {
+              "client_phone": "whatsapp:+919100000001",
+              "terms": {
+                "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+                "price": 18000.0,
+                "timeline": "3 days",
+                "milestones": [],
+                "materials": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "conditions": [],
+                "deliverables": [
+                  "50% advance and 50% on completion"
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ],
+                "client_responsibilities": [
+                  "Client provides site access during the day"
+                ],
+                "provider_responsibilities": [],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "7 day warranty",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "raw_message": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+              "created_by": "agent",
+              "contractor_phone": ""
+            },
+            "rationale": "simulated_planner",
+            "confidence": 0.78,
+            "plan_steps": [],
+            "metadata": {
+              "provider": "sim-llm",
+              "model": "sim-planner"
+            }
+          },
+          {
+            "action": "record_negotiation_event",
+            "arguments": {
+              "agreement_id": "agr_078f2b310212",
+              "message": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+              "structured_changes": {
+                "notes": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+                "price": 18000.0,
+                "timeline": "3 days",
+                "warranty": "7 day warranty",
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "materials": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "client_responsibilities": [
+                  "Client provides site access during the day"
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ],
+                "deliverables": [
+                  "50% advance and 50% on completion"
+                ]
+              },
+              "sender": "client",
+              "raw_message": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty."
+            },
+            "rationale": "client_counter_offer_route",
+            "confidence": 0.88,
+            "plan_steps": [],
+            "metadata": {}
+          }
+        ],
+        "tools": [
+          {
+            "tool": "create_agreement_draft",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_078f2b310212",
+              "state": "draft_created",
+              "version": 1,
+              "terms": {
+                "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+                "price": 18000.0,
+                "timeline": "3 days",
+                "milestones": [],
+                "materials": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "conditions": [
+                  "Paint and labour included"
+                ],
+                "deliverables": [
+                  "50% advance and 50% on completion"
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ],
+                "client_responsibilities": [
+                  "Client provides site access during the day"
+                ],
+                "provider_responsibilities": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "7 day warranty",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "default_offer": {
+                "offer_id": "painting-standard",
+                "title": "Room Painting",
+                "summary": "Interior wall painting for small residential jobs.",
+                "scope_of_work": "Paint two medium-sized rooms with two coats of emulsion paint.",
+                "price": 18000.0,
+                "timeline": "3 days",
+                "conditions": [
+                  "Paint and labour included"
+                ],
+                "milestones": [],
+                "materials": [],
+                "deliverables": [
+                  "Finished painted walls with surface prep"
+                ],
+                "exclusions": [
+                  "Ceiling repair",
+                  "Electrical work"
+                ],
+                "client_responsibilities": [
+                  "Provide site access between 9am and 6pm"
+                ],
+                "provider_responsibilities": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "7 day touch-up warranty for workmanship issues",
+                "availability_window": "",
+                "validity_window": "",
+                "active": true,
+                "match_reason": "Best semantic overlap in the simulated offer matcher.",
+                "match_score": 0.84,
+                "selection_mode": "llm"
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_078f2b310212",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:05:48.155702+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need wall painting for two rooms for Rs 18000 in 3 days for Rs 18000.00 within 3 days."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need wall painting for two rooms for Rs 18000 in 3 days",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 18000.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Paint and labour included",
+                      "Payment term: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: 3 days",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Need wall painting for two rooms for Rs 18000 in 3 days"
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Bring paint and tools",
+                      "Service provider responsibility: Protect nearby fixtures before work",
+                      "Client responsibility: Client provides site access during the day"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Exclude ceiling repair"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 7 day warranty"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need wall painting for two rooms for Rs 18000 in 3 days",
+                    "Price: Rs 18000.00",
+                    "Timeline: 3 days"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [],
+                  "questions": []
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Bring paint and tools",
+                      "Protect nearby fixtures before work"
+                    ],
+                    "client": [
+                      "Client provides site access during the day"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Exclude ceiling repair"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "move_forward",
+                  "score": 0.24,
+                  "rationale": "The deal appears clear enough to continue.",
+                  "top_questions": [],
+                  "evidence_gaps": [],
+                  "caution_flags": []
+                },
+                "readiness": {
+                  "ready": true,
+                  "score": 0.92,
+                  "pending_items": [],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [],
+                  "next_questions": [],
+                  "last_reviewed_at": "2026-04-04T03:05:48.155702+00:00"
+                }
+              },
+              "customer_visible": false
+            }
+          },
+          {
+            "tool": "record_negotiation_event",
+            "ok": true,
+            "error": "",
+            "data": {
+              "agreement_id": "agr_078f2b310212",
+              "event_id": "negot_a65b341284cd",
+              "structured_changes": {
+                "notes": "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+                "conditions": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty."
+                ],
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "materials": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "client_responsibilities": [
+                  "Client provides site access during the day"
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ],
+                "deliverables": [
+                  "50% advance and 50% on completion"
+                ],
+                "decision": "counter",
+                "confidence": 0.79
+              },
+              "sender": "client",
+              "state": "negotiation",
+              "relay_message": "Client update for agr_078f2b310212: Need wall painting for two rooms for Rs 18000 in 3 days. 50% advance and 50% on completion. Client provides site access during the day. Exclude ceiling repair. 7 day warranty.",
+              "provider_decision": "",
+              "terms": {
+                "scope_of_work": "Need wall painting for two rooms for Rs 18000 in 3 days",
+                "price": 18000.0,
+                "timeline": "3 days",
+                "milestones": [],
+                "materials": [
+                  "Need wall painting for two rooms for Rs 18000 in 3 days"
+                ],
+                "conditions": [
+                  "Paint and labour included"
+                ],
+                "deliverables": [
+                  "50% advance and 50% on completion"
+                ],
+                "exclusions": [
+                  "Exclude ceiling repair"
+                ],
+                "client_responsibilities": [
+                  "Client provides site access during the day"
+                ],
+                "provider_responsibilities": [
+                  "Bring paint and tools",
+                  "Protect nearby fixtures before work"
+                ],
+                "assumptions": [],
+                "payment_terms": [
+                  "50% advance and 50% on completion"
+                ],
+                "cancellation_terms": [],
+                "warranty": "7 day warranty",
+                "availability_window": "",
+                "validity_window": ""
+              },
+              "contract_context": {
+                "template_version": "default_v1",
+                "agreement_id": "agr_078f2b310212",
+                "version_number": 1,
+                "generated_at": "2026-04-04T03:05:48.155702+00:00",
+                "summary": "Simulated dispute-prevention review completed.",
+                "headline": "Clarify the commercial meaning before signature.",
+                "juristic_lenses": [
+                  {
+                    "code": "avoid_gharar",
+                    "label": "Avoid ambiguity and hidden uncertainty",
+                    "inspiration": "Classical juristic concern with gharar and jahalah",
+                    "operational_use": "Flag undefined scope, vague timelines, unstated price basis, and missing exclusions."
+                  },
+                  {
+                    "code": "la_darar",
+                    "label": "Prevent future harm before it materializes",
+                    "inspiration": "The legal maxim la darar wa la dirar",
+                    "operational_use": "Surface foreseeable dispute triggers, dependencies, and asymmetrical expectations before signing."
+                  },
+                  {
+                    "code": "yaqin_over_shakk",
+                    "label": "Replace doubt with explicit certainty",
+                    "inspiration": "The legal maxim al-yaqin la yazulu bil-shakk",
+                    "operational_use": "Turn assumptions and informal understandings into explicit written clauses or questions."
+                  },
+                  {
+                    "code": "maqasid_and_consequences",
+                    "label": "Judge terms by consequences and preservation of interests",
+                    "inspiration": "Al-Shatibi's maqasid-oriented reasoning",
+                    "operational_use": "Check whether the contract preserves clarity, fairness, deliverability, and future operability."
+                  },
+                  {
+                    "code": "precise_disagreement_point",
+                    "label": "Isolate the exact point of disagreement",
+                    "inspiration": "Ibn Rushd's disciplined comparative reasoning",
+                    "operational_use": "Separate the true point of contention from noise so negotiation updates stay minimal and precise."
+                  },
+                  {
+                    "code": "defined_terms_and_intention",
+                    "label": "Define terms and intentions precisely",
+                    "inspiration": "Al-Ghazali's concern for defined meanings and intentions",
+                    "operational_use": "Ask what each side means by open-ended words such as urgent, complete, premium, included, or support."
+                  },
+                  {
+                    "code": "custom_must_be_named",
+                    "label": "Do not rely on custom if it matters but is unstated",
+                    "inspiration": "Juristic treatment of urf and Al-Qarafi's distinction between explicit terms and assumed custom",
+                    "operational_use": "If the deal depends on business custom, name it explicitly before signature."
+                  }
+                ],
+                "sections": [
+                  {
+                    "title": "Agreement Summary",
+                    "type": "summary",
+                    "body": "SimLab Services will deliver Need wall painting for two rooms for Rs 18000 in 3 days for Rs 18000.00 within 3 days."
+                  },
+                  {
+                    "title": "Scope Of Work",
+                    "type": "clauses",
+                    "items": [
+                      "Service to be delivered: Need wall painting for two rooms for Rs 18000 in 3 days",
+                      "Any work outside this stated scope requires a mutually approved update before it becomes binding.",
+                      "Deliverable or completion standard: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Price And Commercial Terms",
+                    "type": "clauses",
+                    "items": [
+                      "Final agreed price: Rs 18000.00",
+                      "The signed version controls the commercial commitment between both parties.",
+                      "Specific commercial condition: Paint and labour included",
+                      "Payment term: 50% advance and 50% on completion"
+                    ]
+                  },
+                  {
+                    "title": "Timeline And Delivery",
+                    "type": "clauses",
+                    "items": [
+                      "Target timeline: 3 days",
+                      "Delays caused by missing approvals, access, or changes should be captured as an agreed update."
+                    ]
+                  },
+                  {
+                    "title": "Materials And Inputs",
+                    "type": "clauses",
+                    "items": [
+                      "Material or input: Need wall painting for two rooms for Rs 18000 in 3 days"
+                    ]
+                  },
+                  {
+                    "title": "Responsibilities And Dependencies",
+                    "type": "clauses",
+                    "items": [
+                      "Service provider responsibility: Bring paint and tools",
+                      "Service provider responsibility: Protect nearby fixtures before work",
+                      "Client responsibility: Client provides site access during the day"
+                    ]
+                  },
+                  {
+                    "title": "Explicit Exclusions",
+                    "type": "clauses",
+                    "items": [
+                      "Excluded unless separately approved: Exclude ceiling repair"
+                    ]
+                  },
+                  {
+                    "title": "Warranty And Change Risk",
+                    "type": "clauses",
+                    "items": [
+                      "Warranty or support commitment: 7 day warranty"
+                    ]
+                  },
+                  {
+                    "title": "Change Control And Dispute Prevention",
+                    "type": "clauses",
+                    "items": [
+                      "The default contract stays in force unless both parties agree to a simple addition or update in the latest version.",
+                      "Only the latest approved contract version and recorded amendments should be treated as binding.",
+                      "Questions, assumptions, exclusions, and client responsibilities should be clarified before signature to avoid later disputes."
+                    ]
+                  },
+                  {
+                    "title": "Business Policies",
+                    "type": "text",
+                    "body": "Changes after signature require a formal change order."
+                  }
+                ],
+                "amendments": [],
+                "client_brief": {
+                  "headline": "Clarify the commercial meaning before signature.",
+                  "explanation": "This simulated review highlights unresolved ambiguity and assumptions that could create disputes later.",
+                  "key_points": [
+                    "Scope: Need wall painting for two rooms for Rs 18000 in 3 days",
+                    "Price: Rs 18000.00",
+                    "Timeline: 3 days"
+                  ]
+                },
+                "ambiguity_prevention": {
+                  "flags": [],
+                  "questions": []
+                },
+                "assumption_detection": {
+                  "flags": [],
+                  "questions": [],
+                  "obligations": {
+                    "service_provider": [
+                      "Bring paint and tools",
+                      "Protect nearby fixtures before work"
+                    ],
+                    "client": [
+                      "Client provides site access during the day"
+                    ],
+                    "shared_dependencies": [
+                      "Dependencies affecting price or timeline should be explicit."
+                    ],
+                    "exclusions": [
+                      "Exclude ceiling repair"
+                    ]
+                  }
+                },
+                "consent_checklist": [
+                  "Provider approved the latest terms.",
+                  "Client had a chance to review assumptions and exclusions.",
+                  "The latest version captures all agreed changes."
+                ],
+                "engagement_policy": {
+                  "followup_allowed": true,
+                  "validity_window": "",
+                  "guidance": "Follow up clearly and reconfirm any time-sensitive term before signature.",
+                  "nudge_style": "consultative and specific"
+                },
+                "policy_signals": [],
+                "progression_risk": {
+                  "mode": "move_forward",
+                  "score": 0.24,
+                  "rationale": "The deal appears clear enough to continue.",
+                  "top_questions": [],
+                  "evidence_gaps": [],
+                  "caution_flags": []
+                },
+                "readiness": {
+                  "ready": true,
+                  "score": 0.92,
+                  "pending_items": [],
+                  "explained_items": [
+                    "The latest approved version should be treated as binding."
+                  ],
+                  "risk_flags": [],
+                  "next_questions": [],
+                  "last_reviewed_at": "2026-04-04T03:05:48.155702+00:00"
+                }
+              },
+              "customer_visible": true
+            }
+          }
+        ],
+        "reflections": [
+          {
+            "step": 1,
+            "action": "create_agreement_draft",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.78,
+            "uncertainty": 0.22,
+            "next_hint": "send_to_contractor_for_approval",
+            "error": ""
+          },
+          {
+            "step": 2,
+            "action": "record_negotiation_event",
+            "outcome": "progressed",
+            "ok": true,
+            "confidence": 0.88,
+            "uncertainty": 0.12,
+            "next_hint": "negotiate_or_agree",
+            "error": ""
+          }
+        ],
+        "metrics": {
+          "llm_tier": "smart",
+          "analysis_confidence": 0.96,
+          "uncertainty": 0.07,
+          "steps": 2,
+          "complexity": "normal",
+          "goal_progress": 1.0,
+          "reflection_failures": 0,
+          "planner_provider": "None",
+          "planner_model": "None",
+          "second_pass_used": false
+        },
+        "created_at": "2026-04-04T03:05:48.162633+00:00",
+        "_id": "agent_traces_4382c8d0c947"
+      }
+    ]
+  },
+  "agentic_assessment": {
+    "level": "high",
+    "summary": "The flow ran without operator tool injection and stayed close to a production interaction pattern.",
+    "total_steps": 5,
+    "manual_interventions": 0,
+    "manual_ratio": 0.0,
+    "production_like_actions": 5,
+    "production_like_ratio": 1.0,
+    "step_kind_counts": {
+      "external_customer": 2,
+      "external_provider_workspace": 1,
+      "public_contract_route": 1,
+      "public_contract_signature": 1
+    },
+    "agent_trace_count": 2,
+    "planner_call_count": 1,
+    "llm_call_count": 19,
+    "outbound_message_count": 5
+  },
+  "collection_counts": {
+    "agent_traces": 2,
+    "agreement_versions": 2,
+    "agreements": 1,
+    "automation_events": 0,
+    "automation_log": 0,
+    "automation_runs": 0,
+    "businesses": 1,
+    "change_orders": 0,
+    "chat_history": 4,
+    "contractor_queue": 0,
+    "conversation_state": 1,
+    "conversation_summaries": 1,
+    "customer_learning": 2,
+    "customer_profiles": 1,
+    "evidence_entries": 7,
+    "interaction_events": 15,
+    "media_assets": 0,
+    "message_dispatch": 6,
+    "negotiation_events": 1,
+    "onboarding_states": 1,
+    "performance_metrics": 18,
+    "sales_sessions": 1,
+    "semantic_memory": 8,
+    "subscriptions": 1,
+    "tool_policy_stats": 4,
+    "webhook_dedupe": 2
+  },
+  "insights": [
+    "At least one agreement progressed fully to signature inside the simulated environment."
+  ],
+  "passed": true
+}
