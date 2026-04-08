@@ -2,8 +2,8 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata = {
-  title: "Conversational Contract Console",
-  description: "Unified superadmin and service-provider operations frontend for the WhatsApp agreement engine"
+  title: "Vibe Architecture",
+  description: "Agentic architecture and home-design studio with reviewer and contractor handoff workflows."
 };
 
 export default function RootLayout({ children }) {

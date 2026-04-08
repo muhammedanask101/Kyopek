@@ -6,16 +6,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/auth-store";
 
 const roleHome = {
-  superadmin: "/overview",
-  business_admin: "/inbox",
-  service_provider: "/inbox"
+  superadmin: "/reviewer",
+  business_admin: "/reviewer"
 };
 
-const restrictedByRole = {
-  superadmin: ["/inbox", "/clients", "/approvals"],
-  business_admin: ["/businesses", "/activity", "/vendors", "/service-providers", "/onboarding"],
-  service_provider: ["/businesses", "/activity", "/vendors", "/service-providers", "/onboarding"]
-};
+const restrictedByRole = {};
 
 export default function AuthGuard({ children }) {
   const router = useRouter();
@@ -32,7 +27,7 @@ export default function AuthGuard({ children }) {
 
   useEffect(() => {
     if (!hydrated || !bootstrapped) return;
-    if (!user && pathname !== "/login" && pathname !== "/signup") {
+    if (!user && pathname !== "/login") {
       router.replace("/login");
     }
   }, [bootstrapped, hydrated, pathname, router, user]);

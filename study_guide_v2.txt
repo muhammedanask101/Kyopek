@@ -1,0 +1,1266 @@
+# Vibe Architecture Study Guide V2
+
+This is the current repository guide.
+
+It is written for the V2 pivot only.
+
+The repo is now a design-to-build platform for:
+
+- agentic architecture planning
+- vibe-first home and space design
+- public project workspaces
+- internal reviewer approval
+- contractor handoff
+- client-sign and contractor response flows
+
+There is no product value in reading this repo through any earlier product framing.
+
+Read this guide as the source-of-truth mental model for the active app.
+
+
+======================================================================
+1. Product Vision
+======================================================================
+
+The product is not a generic CRUD dashboard.
+
+It is a guided design-to-build pipeline.
+
+A user should be able to:
+
+- open the public studio on web or mobile
+- describe the vibe they want
+- describe the property, rooms, budget, and timing
+- attach references and context
+- let the system synthesize a design direction
+- turn that direction into a construction-oriented package
+- send that package for internal review
+- explicitly approve contractor outreach
+- receive a contractor offer
+- sign and move the project toward execution
+
+The system should feel agentic on the creative side,
+but explicit on the business side.
+
+That means:
+
+- AI can shape taste, tone, package language, and design direction
+- workflow state must still be trackable and auditable
+- handoff transitions must be clear
+- reviewer approval must remain explicit
+- client approval must remain explicit
+- contractor acceptance or counter must remain explicit
+
+
+======================================================================
+2. What Exists In This Repo
+======================================================================
+
+Backend:
+
+- `app/main.py`
+- `app/core/settings.py`
+- `app/api/contracts.py`
+- `app/db/database.py`
+- `app/db/mongo.py`
+- `app/routes/api_auth.py`
+- `app/routes/api_v2.py`
+- `app/services/auth.py`
+- `app/services/v2_projects.py`
+- `app/services/resilience.py`
+- `app/services/llm/`
+
+Dashboard:
+
+- `dashboard/app/page.jsx`
+- `dashboard/app/login/page.jsx`
+- `dashboard/app/studio/page.jsx`
+- `dashboard/app/(app)/overview/page.jsx`
+- `dashboard/app/(app)/reviewer/page.jsx`
+- `dashboard/app/offer/[offerId]/page.jsx`
+- `dashboard/components/`
+- `dashboard/lib/`
+
+Mobile:
+
+- `mobile/App.js`
+- `mobile/package.json`
+
+Tests:
+
+- `tests/test_v2_projects.py`
+- `tests/test_auth_runtime.py`
+
+
+======================================================================
+3. High-Level Architecture
+======================================================================
+
+Think about the system in five layers.
+
+Layer 1: Public creation surface
+
+- web studio
+- mobile app
+- token-based project access
+
+Layer 2: Project workspace runtime
+
+- project creation
+- messages
+- references and assets
+- package generation
+- review submission
+
+Layer 3: Internal operations layer
+
+- reviewer login
+- queue visibility
+- package approval or revision request
+- contractor offer issuance
+
+Layer 4: Execution handoff layer
+
+- client approval
+- client signature
+- contractor response
+- matched or countered outcome
+
+Layer 5: Intelligence layer
+
+- OpenAI and Gemini routing
+- structured design synthesis
+- deterministic fallback behavior
+
+
+======================================================================
+4. Runtime Entry Point
+======================================================================
+
+Main file:
+
+- `app/main.py`
+
+What it does:
+
+- builds the FastAPI app
+- loads settings
+- initializes database access
+- seeds auth entities
+- mounts the auth router
+- mounts the V2 platform router
+- exposes `/health`
+
+Mounted API families:
+
+- `/api/auth/*`
+- `/api/v2/*`
+- `/health`
+
+Important point:
+
+The health payload is intentionally V2-native and returns:
+
+- `status`
+- `environment`
+- `debug_mode`
+- `runtime`
+
+The runtime value is:
+
+- `v2`
+
+
+======================================================================
+5. Core Product Flow
+======================================================================
+
+The main customer-to-contractor flow is:
+
+1. Public user creates a project.
+2. Backend returns a project workspace plus a private access token.
+3. User adds conversation context.
+4. User adds references, notes, links, or measurements.
+5. User generates design outputs and a construction package.
+6. User submits the project for review.
+7. Reviewer approves or requests changes.
+8. If approved, user explicitly approves contractor handoff.
+9. Reviewer issues a contractor offer.
+10. User signs the offer.
+11. Contractor accepts or counters.
+12. Project enters matched or countered state.
+
+The important design principle is:
+
+creative generation is flexible,
+state transitions are not.
+
+
+======================================================================
+6. Public Workspace Flow
+======================================================================
+
+The public workspace is not account-based.
+
+It is token-based.
+
+That means:
+
+- the client creates a project without signup
+- the backend issues a secret project token
+- that token is stored in browser local storage or mobile AsyncStorage
+- later public requests must include that token
+
+This keeps the public flow lightweight.
+
+It also means the public studio is closer to a private session workspace
+than a normal logged-in dashboard.
+
+Public workspace endpoints:
+
+- `POST /api/v2/projects`
+- `GET /api/v2/projects/{project_id}?token=...`
+- `POST /api/v2/projects/{project_id}/messages`
+- `POST /api/v2/projects/{project_id}/assets`
+- `POST /api/v2/projects/{project_id}/generate`
+- `POST /api/v2/projects/{project_id}/review/submit`
+- `POST /api/v2/projects/{project_id}/client-approval`
+
+
+======================================================================
+7. Reviewer Flow
+======================================================================
+
+Reviewer access is authenticated.
+
+Reviewer capabilities:
+
+- list projects in the queue
+- inspect full project detail
+- approve a package
+- request changes
+- issue a contractor offer
+- simulate or force contractor decisions from the internal console
+
+Reviewer endpoints:
+
+- `GET /api/v2/reviewer/projects`
+- `GET /api/v2/reviewer/projects/{project_id}`
+- `POST /api/v2/reviewer/projects/{project_id}/decision`
+- `POST /api/v2/reviewer/projects/{project_id}/contract-offers`
+- `POST /api/v2/reviewer/contract-offers/{offer_id}/decision`
+
+Roles allowed:
+
+- `superadmin`
+- `business_admin`
+
+
+======================================================================
+8. Contractor Flow
+======================================================================
+
+The contractor does not use reviewer auth.
+
+The contractor receives a secure offer link.
+
+That link includes:
+
+- offer ID
+- contractor token
+
+Contractor endpoints:
+
+- `GET /api/v2/contract-offers/{offer_id}?token=...`
+- `POST /api/v2/contract-offers/{offer_id}/contractor-decision`
+
+Contractor decisions currently supported:
+
+- `accept`
+- `counter`
+
+
+======================================================================
+9. Main Backend Brain
+======================================================================
+
+The most important backend file is:
+
+- `app/services/v2_projects.py`
+
+This file owns the V2 domain model.
+
+Responsibilities:
+
+- create Mongo indexes
+- seed curated contractor records
+- create projects
+- validate project token access
+- persist project messages
+- persist project assets
+- generate design brief outputs
+- build a construction package
+- submit a project for review
+- record reviewer decisions
+- record client move-forward approval
+- create contract offers
+- expose public contract offer views
+- record contractor decisions
+- serialize workspace payloads for web and mobile
+
+If you want to understand the active product,
+this is the file to study first after the app entry point.
+
+
+======================================================================
+10. Data Collections
+======================================================================
+
+Main Mongo collections:
+
+- `v2_projects`
+- `v2_project_messages`
+- `v2_project_assets`
+- `v2_contract_offers`
+- `v2_contractors`
+- `users`
+- `refresh_tokens`
+
+What each one is for:
+
+`v2_projects`
+
+- primary project state
+- public workspace state
+- review state
+- handoff state
+- design brief
+- construction package
+
+`v2_project_messages`
+
+- workspace conversation history
+
+`v2_project_assets`
+
+- references
+- photos
+- PDFs
+- measurements
+- supporting notes
+
+`v2_contract_offers`
+
+- generated execution offer
+- contractor token hash
+- client signature
+- contractor response
+
+`v2_contractors`
+
+- curated contractor directory
+- category matching basis
+
+`users`
+
+- internal reviewer accounts
+
+`refresh_tokens`
+
+- refresh token rotation and revocation
+
+
+======================================================================
+11. Important Project Fields
+======================================================================
+
+Key `v2_projects` fields:
+
+- `project_id`
+- `title`
+- `category`
+- `location`
+- `description`
+- `status`
+- `reviewer_status`
+- `handoff_status`
+- `client_approval`
+- `site_context`
+- `budget`
+- `taste_profile`
+- `design_brief`
+- `design_artifacts`
+- `construction_package`
+- `latest_offer_id`
+- `access_token_hash`
+- `created_at`
+- `updated_at`
+
+Key `v2_contract_offers` fields:
+
+- `offer_id`
+- `project_id`
+- `contractor_id`
+- `contractor_token_hash`
+- `state`
+- `summary`
+- `terms`
+- `client_signature`
+- `contractor_response`
+- `created_by`
+- `created_at`
+- `updated_at`
+
+
+======================================================================
+12. Project Status Model
+======================================================================
+
+There are three related status axes worth understanding.
+
+Axis 1: overall `status`
+
+Examples:
+
+- `drafting`
+- `in_review`
+- `needs_revision`
+- `approved_for_client`
+- `client_approved`
+- `offer_prepared`
+- `awaiting_contractor`
+- `matched`
+- `contractor_countered`
+
+Axis 2: `reviewer_status`
+
+Examples:
+
+- `draft`
+- `pending`
+- `approved`
+- `changes_requested`
+
+Axis 3: `handoff_status`
+
+Examples:
+
+- `not_ready`
+- `review_required`
+- `revision_required`
+- `awaiting_client`
+- `ready_for_contractor`
+- `offer_prepared`
+- `awaiting_contractor`
+- `matched`
+- `contractor_countered`
+
+Why three status channels exist:
+
+- overall project stage should be easy to reason about
+- reviewer state should remain isolated
+- handoff readiness should be visible without inferring it indirectly
+
+
+======================================================================
+13. Contract Offer State Model
+======================================================================
+
+Offer states are separate from project states.
+
+Examples:
+
+- `drafted`
+- `awaiting_contractor`
+- `accepted`
+- `countered`
+
+This separation matters.
+
+A project can be globally approved,
+but the offer itself still moves through its own response lifecycle.
+
+
+======================================================================
+14. Auth Architecture
+======================================================================
+
+Auth lives in:
+
+- `app/services/auth.py`
+- `app/routes/api_auth.py`
+
+The current auth scope is intentionally narrow.
+
+It only protects internal reviewer capabilities.
+
+Public users do not create accounts for the studio.
+
+Reviewer auth model:
+
+- email/password login
+- access JWT
+- refresh token cookie
+- server-side refresh token persistence
+- token rotation
+- token revocation on logout
+
+Main auth routes:
+
+- `POST /api/auth/login`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+Current supported roles:
+
+- `superadmin`
+- `business_admin`
+
+
+======================================================================
+15. Bootstrap User Behavior
+======================================================================
+
+On startup the backend can seed a reviewer user from environment variables.
+
+Supported env names:
+
+- `SUPERADMIN_EMAIL`
+- `SUPERADMIN_PASSWORD`
+
+Fallback env names also accepted:
+
+- `MANAGER_EMAIL`
+- `MANAGER_PASSWORD`
+
+This is useful for local development.
+
+It means you can start the backend with credentials in `.env`
+and immediately log into the dashboard reviewer area.
+
+
+======================================================================
+16. LLM Architecture
+======================================================================
+
+The active LLM stack lives in:
+
+- `app/services/llm/llm_router.py`
+- `app/services/llm/openai_client.py`
+- `app/services/llm/gemini_client.py`
+- `app/services/llm/utils.py`
+- `app/services/resilience.py`
+
+Design intent:
+
+- use LLMs for synthesis
+- keep workflow state deterministic
+- support fallback routing between providers
+- degrade safely when models fail
+
+Provider order comes from:
+
+- `LLM_PROVIDER_PRIORITY`
+
+Typical value:
+
+- `openai,gemini`
+
+Current V2 uses LLMs for:
+
+- design brief phrasing
+- package summaries
+- materials and palette suggestions
+- layout guidance
+- taste interpretation
+- language-style detection
+
+If no provider is configured:
+
+- test mode can use deterministic fallback
+- production-like runtime falls back more defensively
+
+
+======================================================================
+17. Generation Strategy
+======================================================================
+
+The generation pipeline is hybrid.
+
+It is not pure prompt-to-product.
+
+The service first gathers facts from:
+
+- project title
+- description
+- style notes
+- messages
+- assets
+- room list
+- category
+- budget
+- timeline
+
+Then it does two things:
+
+1. Use heuristics and curated defaults
+2. Optionally enrich with LLM output
+
+That is the right design choice here.
+
+Why:
+
+- it protects output shape
+- it reduces brittle prompting
+- it keeps the package useful even without a model response
+- it preserves business-critical fields
+
+
+======================================================================
+18. Curated Contractors
+======================================================================
+
+Contractor matching is currently curated, not marketplace-scale.
+
+That means:
+
+- a few structured contractor entries are seeded
+- each entry has category specialties
+- the system filters by category
+
+This is a good V2 choice.
+
+It keeps handoff quality high while the product focus is still on:
+
+- design flow quality
+- review rigor
+- client clarity
+- contractor-offer clarity
+
+
+======================================================================
+19. Frontend Architecture
+======================================================================
+
+The dashboard is a Next.js App Router application.
+
+Important pages:
+
+`/`
+
+- landing page
+
+`/studio`
+
+- public project workspace
+- token stored in local storage
+
+`/login`
+
+- reviewer login
+
+`/overview`
+
+- internal pulse and runtime monitoring
+
+`/reviewer`
+
+- reviewer queue
+- project inspection
+- offer issuance
+
+`/offer/[offerId]`
+
+- contractor decision page
+
+Shared frontend support:
+
+- `dashboard/lib/api.js`
+- `dashboard/lib/auth-store.js`
+- `dashboard/components/ui.jsx`
+
+
+======================================================================
+20. Mobile Architecture
+======================================================================
+
+The mobile app is an Expo React Native client.
+
+Main file:
+
+- `mobile/App.js`
+
+What it supports:
+
+- set API base URL
+- create project
+- restore prior session from AsyncStorage
+- fetch workspace
+- add messages
+- add references
+- generate package
+- submit for review
+- approve handoff
+- sign latest offer
+
+Session storage key:
+
+- `vibe_architecture_mobile_session`
+
+This keeps the phone workflow practical for real testing.
+
+The user can close the app and resume the same project session later.
+
+
+======================================================================
+21. Public Studio Vs Reviewer Console
+======================================================================
+
+These are intentionally different products inside the same codebase.
+
+Public studio:
+
+- no login
+- token-based session
+- creative and iterative
+- user-facing
+
+Reviewer console:
+
+- authenticated
+- operational
+- decision-oriented
+- state-transition focused
+
+This separation is good engineering.
+
+It prevents reviewer-only capability from leaking into public flows.
+
+
+======================================================================
+22. Environment Variables
+======================================================================
+
+Main backend variables:
+
+```text
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=vibe_architecture
+ENV=dev
+DEBUG=true
+MANAGER_SESSION_SECRET=change-me
+SUPERADMIN_EMAIL=admin@example.com
+SUPERADMIN_PASSWORD=change-me
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+OPENAI_MODEL=gpt-4.1-mini
+GEMINI_MODEL=gemini-2.0-flash
+LLM_PROVIDER_PRIORITY=openai,gemini
+```
+
+Frontend:
+
+```text
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+```
+
+Mobile:
+
+```text
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+```
+
+Important local note:
+
+`127.0.0.1` works for the same machine only.
+
+For physical phone testing, use your computer's LAN IP instead.
+
+
+======================================================================
+23. First-Time Local Setup On Windows
+======================================================================
+
+From the repo root:
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers
+```
+
+Create a virtual environment if needed:
+
+```powershell
+python -m venv .venv
+```
+
+Activate it:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install backend dependencies:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+Install dashboard dependencies:
+
+```powershell
+cd dashboard
+npm install
+cd ..
+```
+
+Install mobile dependencies:
+
+```powershell
+cd mobile
+npm install
+cd ..
+```
+
+Prepare `.env`:
+
+- copy values from `.env.example`
+- fill MongoDB URI
+- set reviewer credentials
+- optionally set OpenAI and Gemini keys
+
+
+======================================================================
+24. MongoDB Requirement
+======================================================================
+
+The backend expects MongoDB.
+
+Default assumption:
+
+- local MongoDB on port `27017`
+
+Minimum required env:
+
+```text
+MONGODB_URI=mongodb://127.0.0.1:27017
+MONGODB_DB_NAME=vibe_architecture
+```
+
+If MongoDB is not running,
+the app will not be able to persist projects, offers, or auth state.
+
+
+======================================================================
+25. Run The Backend
+======================================================================
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Health check URL:
+
+- `http://127.0.0.1:8000/health`
+
+Expected shape:
+
+- status is `ok`
+- runtime is `v2`
+
+
+======================================================================
+26. Run The Dashboard
+======================================================================
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers\dashboard
+$env:NEXT_PUBLIC_API_BASE_URL="http://127.0.0.1:8000"
+npm run dev
+```
+
+Pages to open:
+
+- `http://127.0.0.1:3000/`
+- `http://127.0.0.1:3000/studio`
+- `http://127.0.0.1:3000/login`
+- `http://127.0.0.1:3000/overview`
+- `http://127.0.0.1:3000/reviewer`
+
+
+======================================================================
+27. Run The Mobile App
+======================================================================
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers\mobile
+$env:EXPO_PUBLIC_API_BASE_URL="http://127.0.0.1:8000"
+npm start
+```
+
+Other launch commands:
+
+```powershell
+npm run android
+npm run ios
+npm run web
+```
+
+
+======================================================================
+28. Test On A Physical Phone
+======================================================================
+
+Use this checklist.
+
+1. Put your computer and phone on the same Wi-Fi.
+2. Start the backend on all interfaces:
+
+```powershell
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+3. Find your computer LAN IP:
+
+```powershell
+ipconfig
+```
+
+Look for something like:
+
+- `192.168.x.x`
+- `10.0.x.x`
+
+4. Start the dashboard or mobile app with that LAN IP.
+
+Dashboard example:
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers\dashboard
+$env:NEXT_PUBLIC_API_BASE_URL="http://192.168.1.5:8000"
+npm run dev -- --hostname 0.0.0.0
+```
+
+Mobile example:
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers\mobile
+$env:EXPO_PUBLIC_API_BASE_URL="http://192.168.1.5:8000"
+npm start
+```
+
+5. For Expo Go, scan the QR code.
+6. For phone browser testing, open:
+
+- `http://192.168.1.5:3000/studio`
+
+7. If requests fail, check Windows Firewall and confirm port access.
+
+
+======================================================================
+29. Login Locally As Reviewer
+======================================================================
+
+Set these in `.env` before starting the backend:
+
+```text
+SUPERADMIN_EMAIL=admin@example.com
+SUPERADMIN_PASSWORD=change-me
+MANAGER_SESSION_SECRET=change-me
+```
+
+Then:
+
+1. open `/login`
+2. sign in with that email and password
+3. open `/reviewer`
+
+
+======================================================================
+30. Manual End-To-End Test Flow
+======================================================================
+
+Use this exact sequence.
+
+Public project creation:
+
+1. Open `/studio`.
+2. Create a project with title, category, location, budget, and style notes.
+3. Add at least one message.
+4. Add at least one reference or note.
+5. Click generate package.
+6. Confirm `design_brief` and `construction_package` are visible.
+7. Submit for review.
+
+Reviewer approval:
+
+1. Log into `/login`.
+2. Open `/reviewer`.
+3. Select the project from the queue.
+4. Review deliverables, scope, exclusions, and checklist.
+5. Approve the package.
+
+Client move-forward:
+
+1. Return to `/studio` or the mobile app.
+2. Confirm reviewer status is approved.
+3. Enter signer name.
+4. Approve contractor handoff.
+
+Offer issuance:
+
+1. Go back to `/reviewer`.
+2. Choose a contractor.
+3. Issue the offer.
+4. Copy the contractor review link if needed.
+
+Client sign:
+
+1. Return to public workspace.
+2. Sign the latest offer.
+3. Confirm offer state becomes `awaiting_contractor`.
+
+Contractor response:
+
+1. Open `/offer/[offerId]?token=...`
+2. Accept or counter
+3. Confirm project state updates in reviewer console
+
+
+======================================================================
+31. Automated Tests
+======================================================================
+
+Run all remaining V2 tests:
+
+```powershell
+cd C:\Users\LENOVO\Desktop\Whappers
+.\.venv\Scripts\Activate.ps1
+python -m unittest discover -s tests -q
+```
+
+What the tests cover:
+
+`tests/test_v2_projects.py`
+
+- project creation
+- token protection
+- generation flow
+- review submission
+- client approval
+- offer creation
+- handoff lifecycle
+
+`tests/test_auth_runtime.py`
+
+- access token issue
+- refresh rotation
+- logout revocation
+- missing auth rejection
+
+
+======================================================================
+32. API Surface Reference
+======================================================================
+
+Auth:
+
+- `POST /api/auth/login`
+- `POST /api/auth/refresh`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+Public project:
+
+- `POST /api/v2/projects`
+- `GET /api/v2/projects/{project_id}`
+- `POST /api/v2/projects/{project_id}/messages`
+- `POST /api/v2/projects/{project_id}/assets`
+- `POST /api/v2/projects/{project_id}/generate`
+- `POST /api/v2/projects/{project_id}/review/submit`
+- `POST /api/v2/projects/{project_id}/client-approval`
+- `GET /api/v2/contractors`
+
+Public offer:
+
+- `GET /api/v2/contract-offers/{offer_id}`
+- `POST /api/v2/contract-offers/{offer_id}/client-sign`
+- `POST /api/v2/contract-offers/{offer_id}/contractor-decision`
+
+Reviewer:
+
+- `GET /api/v2/reviewer/projects`
+- `GET /api/v2/reviewer/projects/{project_id}`
+- `POST /api/v2/reviewer/projects/{project_id}/decision`
+- `POST /api/v2/reviewer/projects/{project_id}/contract-offers`
+- `POST /api/v2/reviewer/contract-offers/{offer_id}/decision`
+
+
+======================================================================
+33. Engineering Decisions That Matter
+======================================================================
+
+1. Public workspaces use secret project tokens instead of forced signup.
+
+Why this is good:
+
+- reduces friction
+- matches early-stage product behavior
+- supports fast consumer experimentation
+
+2. Reviewer auth is isolated from customer flow.
+
+Why this is good:
+
+- keeps authority boundaries clear
+- reduces accidental privilege leakage
+
+3. Package generation is hybrid, not purely generative.
+
+Why this is good:
+
+- preserves structure
+- keeps outputs reliable
+- supports fallback when models fail
+
+4. Contractor handoff uses explicit offers.
+
+Why this is good:
+
+- clearer execution boundary
+- better future contract evolution
+- easier auditing
+
+5. Curated contractors are seeded centrally.
+
+Why this is good:
+
+- controlled V2 rollout
+- predictable matching behavior
+- simpler QA
+
+
+======================================================================
+34. Design System Direction In The Active UI
+======================================================================
+
+The current web and mobile UI already reflect the new product direction:
+
+- warm material palette
+- architecture-studio tone
+- softer editorial layout
+- clear reviewer/public separation
+- visible state badges for workflow clarity
+
+This matters.
+
+The UI is not supposed to feel like an enterprise spreadsheet product.
+
+It should feel like:
+
+- design-led
+- premium
+- modern
+- execution-aware
+
+
+======================================================================
+35. Failure Modes To Watch
+======================================================================
+
+If `/health` works but project creation fails:
+
+- MongoDB is likely missing or misconfigured
+
+If reviewer login fails:
+
+- reviewer env credentials may not be set
+- backend may not have restarted after `.env` changes
+
+If mobile app cannot connect on phone:
+
+- API URL is probably still `127.0.0.1`
+- backend may not be bound to `0.0.0.0`
+- Windows Firewall may be blocking access
+
+If generated content is too empty:
+
+- no LLM keys may be configured
+- deterministic fallback may be in effect
+- project context may be too thin
+
+If contractor page says token required:
+
+- the offer link is missing `?token=...`
+
+
+======================================================================
+36. Recommended Study Order
+======================================================================
+
+Read the repo in this order:
+
+1. `app/main.py`
+2. `app/core/settings.py`
+3. `app/routes/api_auth.py`
+4. `app/services/auth.py`
+5. `app/routes/api_v2.py`
+6. `app/services/v2_projects.py`
+7. `app/services/llm/llm_router.py`
+8. `dashboard/app/studio/page.jsx`
+9. `dashboard/app/(app)/reviewer/page.jsx`
+10. `dashboard/app/offer/[offerId]/page.jsx`
+11. `mobile/App.js`
+12. `tests/test_v2_projects.py`
+13. `tests/test_auth_runtime.py`
+
+
+======================================================================
+37. What This Repo Is Optimized For Right Now
+======================================================================
+
+The repo is optimized for:
+
+- proving the design-to-build flow
+- proving public workspace usability
+- proving reviewer approval clarity
+- proving contractor handoff clarity
+- keeping the active codebase smaller and easier to reason about
+
+It is not yet optimized for:
+
+- giant contractor marketplaces
+- complex billing
+- full CAD/BIM generation
+- advanced multi-tenant enterprise permissions
+
+That is fine.
+
+This V2 is correctly biased toward:
+
+- product clarity
+- architecture clarity
+- execution clarity
+
+
+======================================================================
+38. Final Mental Model
+======================================================================
+
+This system is best understood as:
+
+an agentic design workspace
+that becomes an operationally controlled build handoff pipeline.
+
+The core pattern is:
+
+- public creativity in the workspace
+- internal rigor in review
+- explicit trust boundaries for handoff
+
+That is the V2 architecture.
+
+That is the codebase you should study.

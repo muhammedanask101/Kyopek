@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import bcrypt
-from fastapi import Cookie, Header, HTTPException, Response, status
+from fastapi import Cookie, Header, HTTPException, Response
 
 from app.core.settings import get_settings
 from app.db.mongo import get_collection, parse_datetime, to_iso, utc_now
@@ -18,34 +18,10 @@ from app.db.mongo import get_collection, parse_datetime, to_iso, utc_now
 
 ACCESS_TOKEN_MINUTES = 15
 REFRESH_TOKEN_DAYS = 30
-REFRESH_COOKIE_NAME = "wa_refresh_token"
+REFRESH_COOKIE_NAME = "vibe_refresh_token"
 ROLE_SUPERADMIN = "superadmin"
 ROLE_BUSINESS_ADMIN = "business_admin"
-ROLE_SERVICE_PROVIDER = "service_provider"
-ROLE_VENDOR = "vendor"  # Legacy alias.
-ALLOWED_ROLES = {ROLE_SUPERADMIN, ROLE_BUSINESS_ADMIN, ROLE_SERVICE_PROVIDER, ROLE_VENDOR}
-
-PLAN_FEATURES = {
-    "basic": {"agreements", "settings", "onboarding", "subscription"},
-    "pro": {"agreements", "settings", "onboarding", "subscription", "analytics", "performance"},
-    "enterprise": {
-        "agreements",
-        "settings",
-        "onboarding",
-        "subscription",
-        "analytics",
-        "performance",
-        "contractors",
-        "activity_logs",
-    },
-}
-
-
-def _normalize_role(role: str) -> str:
-    normalized = str(role or "").strip().lower()
-    if normalized == ROLE_VENDOR:
-        return ROLE_SERVICE_PROVIDER
-    return normalized
+ALLOWED_ROLES = {ROLE_SUPERADMIN, ROLE_BUSINESS_ADMIN}
 
 
 def _b64url_encode(data: bytes) -> str:
@@ -99,18 +75,26 @@ def _decode_jwt(token: str) -> dict[str, Any]:
     return payload
 
 
+def _serialize_user(document: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "user_id": str(document.get("user_id") or document.get("_id")),
+        "email": str(document.get("email") or ""),
+        "name": str(document.get("name") or ""),
+        "role": str(document.get("role") or ""),
+        "active": bool(document.get("active", True)),
+        "created_at": to_iso(parse_datetime(document.get("created_at"))),
+        "updated_at": to_iso(parse_datetime(document.get("updated_at"))),
+    }
+
+
 def seed_auth_entities() -> None:
     users = get_collection("users")
     users.create_index("email", unique=True)
-    users.create_index([("role", 1), ("business_id", 1)])
+    users.create_index("role")
     tokens = get_collection("refresh_tokens")
     tokens.create_index("token_id", unique=True)
     tokens.create_index("user_id")
     tokens.create_index("expires_at")
-    subscriptions = get_collection("subscriptions")
-    subscriptions.create_index("business_id", unique=True)
-    onboarding = get_collection("onboarding_states")
-    onboarding.create_index("business_id", unique=True)
 
     admin_email = (
         os.getenv("SUPERADMIN_EMAIL", "").strip().lower()
@@ -122,28 +106,30 @@ def seed_auth_entities() -> None:
 
 
 def upsert_superadmin_user(*, email: str, password: str, name: str = "Platform Superadmin", rotate_password: bool = True) -> dict[str, Any]:
-    normalized_email = email.strip().lower()
-    if not normalized_email or not password.strip():
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email or not str(password or "").strip():
         raise ValueError("Superadmin email and password are required.")
     users = get_collection("users")
     now = utc_now()
     existing = users.find_one({"email": normalized_email})
     password_hash = hash_password(password)
     if existing and not rotate_password and str(existing.get("password_hash") or "").startswith("$2"):
-        password_hash = str(existing["password_hash"])
+        password_hash = str(existing.get("password_hash") or "")
     users.update_one(
         {"email": normalized_email},
         {
             "$set": {
                 "email": normalized_email,
-                "name": name.strip() or "Platform Superadmin",
+                "name": str(name or "Platform Superadmin").strip() or "Platform Superadmin",
                 "role": ROLE_SUPERADMIN,
-                "business_id": None,
                 "active": True,
                 "password_hash": password_hash,
                 "updated_at": now,
             },
-            "$setOnInsert": {"created_at": now},
+            "$setOnInsert": {
+                "user_id": f"user_{secrets.token_hex(8)}",
+                "created_at": now,
+            },
         },
         upsert=True,
     )
@@ -153,58 +139,12 @@ def upsert_superadmin_user(*, email: str, password: str, name: str = "Platform S
     return _serialize_user(document)
 
 
-def _serialize_user(document: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "user_id": str(document.get("user_id") or document.get("_id")),
-        "email": document.get("email"),
-        "name": document.get("name") or "",
-        "role": _normalize_role(str(document.get("role") or "")),
-        "business_id": document.get("business_id"),
-        "active": bool(document.get("active", True)),
-        "created_at": to_iso(parse_datetime(document.get("created_at"))),
-        "updated_at": to_iso(parse_datetime(document.get("updated_at"))),
-    }
-
-
-def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
-    if not email.strip():
-        return None
-    document = get_collection("users").find_one({"email": email.strip().lower()})
-    return _serialize_user(document) if document else None
-
-
-def _get_user_document(email: str) -> Optional[dict[str, Any]]:
-    if not email.strip():
-        return None
-    return get_collection("users").find_one({"email": email.strip().lower(), "active": True})
-
-
-def create_user(*, email: str, password: str, role: str, name: str, business_id: Optional[str] = None) -> dict[str, Any]:
-    normalized_role = _normalize_role(role)
-    if normalized_role not in ALLOWED_ROLES:
-        raise ValueError("Unsupported role.")
-    normalized_email = email.strip().lower()
-    if not normalized_email or not password.strip():
-        raise ValueError("Email and password are required.")
-    now = utc_now()
-    document = {
-        "user_id": f"user_{secrets.token_hex(8)}",
-        "email": normalized_email,
-        "name": name.strip() or normalized_email.split("@")[0],
-        "password_hash": hash_password(password),
-        "role": normalized_role,
-        "business_id": business_id,
-        "active": True,
-        "created_at": now,
-        "updated_at": now,
-    }
-    get_collection("users").insert_one(document)
-    return _serialize_user(document)
-
-
 def authenticate_credentials(email: str, password: str) -> Optional[dict[str, Any]]:
     seed_auth_entities()
-    user = _get_user_document(email)
+    normalized_email = str(email or "").strip().lower()
+    if not normalized_email or not str(password or "").strip():
+        return None
+    user = get_collection("users").find_one({"email": normalized_email, "active": True})
     if not user:
         return None
     if not verify_password(password, str(user.get("password_hash") or "")):
@@ -218,7 +158,6 @@ def _build_access_token(user: dict[str, Any]) -> str:
         "sub": user["user_id"],
         "email": user["email"],
         "role": user["role"],
-        "business_id": user.get("business_id"),
         "type": "access",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=ACCESS_TOKEN_MINUTES)).timestamp()),
@@ -233,7 +172,6 @@ def _build_refresh_token(user: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         "sub": user["user_id"],
         "email": user["email"],
         "role": user["role"],
-        "business_id": user.get("business_id"),
         "type": "refresh",
         "jti": token_id,
         "iat": int(now.timestamp()),
@@ -246,7 +184,6 @@ def _build_refresh_token(user: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         "user_id": user["user_id"],
         "email": user["email"],
         "role": user["role"],
-        "business_id": user.get("business_id"),
         "token_hash": token_hash,
         "created_at": now,
         "expires_at": now + timedelta(days=REFRESH_TOKEN_DAYS),
@@ -331,24 +268,6 @@ def revoke_refresh_token(response: Response, refresh_token: Optional[str]) -> No
     _clear_refresh_cookie(response)
 
 
-def get_current_user(
-    authorization: Optional[str] = Header(default=None),
-) -> dict[str, Any]:
-    seed_auth_entities()
-    bearer = str(authorization or "").strip()
-    if bearer.lower().startswith("bearer "):
-        payload = _decode_jwt(bearer.split(" ", 1)[1].strip())
-        if payload.get("type") != "access":
-            raise HTTPException(status_code=401, detail="Invalid access token.")
-        return {
-            "user_id": payload.get("sub"),
-            "email": payload.get("email"),
-            "role": _normalize_role(str(payload.get("role") or "")),
-            "business_id": payload.get("business_id"),
-        }
-    raise HTTPException(status_code=401, detail="Authentication required.")
-
-
 def get_current_api_user(authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
     bearer = str(authorization or "").strip()
     if not bearer.lower().startswith("bearer "):
@@ -359,64 +278,16 @@ def get_current_api_user(authorization: Optional[str] = Header(default=None)) ->
     return {
         "user_id": payload.get("sub"),
         "email": payload.get("email"),
-        "role": _normalize_role(str(payload.get("role") or "")),
-        "business_id": payload.get("business_id"),
+        "role": payload.get("role"),
     }
 
 
 def require_roles(user: dict[str, Any], *roles: str) -> dict[str, Any]:
-    actual_role = _normalize_role(str(user.get("role") or ""))
-    accepted_roles = {_normalize_role(role) for role in roles}
+    actual_role = str(user.get("role") or "").strip().lower()
+    accepted_roles = {str(role or "").strip().lower() for role in roles if str(role or "").strip()}
     if actual_role not in accepted_roles:
         raise HTTPException(status_code=403, detail="Insufficient permissions.")
     return user
-
-
-def ensure_business_scope(user: dict[str, Any], business_id: Optional[str]) -> str:
-    target_business_id = str(business_id or user.get("business_id") or "").strip()
-    if user.get("role") == ROLE_SUPERADMIN:
-        if not target_business_id:
-            raise HTTPException(status_code=400, detail="business_id is required.")
-        return target_business_id
-    user_business_id = str(user.get("business_id") or "").strip()
-    if not user_business_id:
-        raise HTTPException(status_code=403, detail="No business scope assigned.")
-    if target_business_id and target_business_id != user_business_id:
-        raise HTTPException(status_code=403, detail="Cross-tenant access denied.")
-    return user_business_id
-
-
-def get_subscription_for_business(business_id: str) -> dict[str, Any]:
-    subscription = get_collection("subscriptions").find_one({"business_id": business_id})
-    if subscription:
-        return {
-            "business_id": business_id,
-            "plan": subscription.get("plan", "basic"),
-            "status": subscription.get("status", "inactive"),
-            "features": sorted(PLAN_FEATURES.get(subscription.get("plan", "basic"), PLAN_FEATURES["basic"])),
-            "current_period_end": to_iso(parse_datetime(subscription.get("current_period_end"))),
-            "updated_at": to_iso(parse_datetime(subscription.get("updated_at"))),
-        }
-    return {
-        "business_id": business_id,
-        "plan": "basic",
-        "status": "inactive",
-        "features": sorted(PLAN_FEATURES["basic"]),
-        "current_period_end": None,
-        "updated_at": None,
-    }
-
-
-def require_feature_access(user: dict[str, Any], feature: str) -> None:
-    if user.get("role") == ROLE_SUPERADMIN:
-        return
-    business_id = ensure_business_scope(user, user.get("business_id"))
-    subscription = get_subscription_for_business(business_id)
-    if feature not in set(subscription.get("features") or []):
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail=f"Current subscription plan does not include '{feature}'.",
-        )
 
 
 def refresh_token_from_cookie(refresh_token: Optional[str] = Cookie(default=None, alias=REFRESH_COOKIE_NAME)) -> Optional[str]:

@@ -19,7 +19,7 @@ export default function LoginPage() {
     setError("");
     try {
       const session = await login({ email: form.email, password: form.password });
-      router.replace(session.user?.role === "superadmin" ? "/overview" : "/inbox");
+      router.replace("/reviewer");
     } catch (err) {
       setError(err.message || "Login failed.");
     } finally {
@@ -31,16 +31,16 @@ export default function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-[radial-gradient(circle_at_top,_rgba(29,79,70,0.22),_transparent_24%),linear-gradient(180deg,_#f7efe4,_#e8f2ed)] px-4">
       <div className="grid w-full max-w-5xl gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-[32px] border border-white/70 bg-white/30 p-8 text-ink shadow-panel backdrop-blur">
-          <div className="text-xs uppercase tracking-[0.28em] text-ink/45">Whappers Console</div>
-          <h1 className="mt-4 max-w-xl text-5xl font-semibold leading-tight">Run superadmin oversight, operator inboxes, approvals, and contract execution from one frontend.</h1>
+          <div className="text-xs uppercase tracking-[0.28em] text-ink/45">Vibe Architecture</div>
+          <h1 className="mt-4 max-w-xl text-5xl font-semibold leading-tight">Review autonomous design packages, approve contractor handoff, and keep execution clarity tight.</h1>
           <p className="mt-5 max-w-2xl text-base text-ink/65">
-            Superadmins manage every workspace globally. Business operators manage live client conversations, approvals, and manual WhatsApp takeovers inside the same Next.js application.
+            This console is for internal reviewers and operators. The customer-facing product lives in the public studio, while this surface validates packages and controls contractor outreach.
           </p>
           <div className="mt-8 grid gap-4 sm:grid-cols-3">
             {[
               "Role-separated auth and workspaces",
-              "Live inbox, override, and approvals",
-              "Contract review and signature pages"
+              "Reviewer queue and package QA",
+              "Contractor offer and acceptance tracking"
             ].map((item) => (
               <div key={item} className="rounded-[24px] border border-white/80 bg-white/65 px-5 py-4 text-sm text-ink/78">
                 {item}
@@ -50,7 +50,7 @@ export default function LoginPage() {
         </section>
         <section className="rounded-[32px] border border-white/70 bg-white/80 p-8 shadow-panel">
           <div className="mb-6 rounded-[24px] border border-ink/10 bg-sand/55 px-4 py-4 text-sm text-ink/66">
-            Use a seeded superadmin login or a business workspace account created through onboarding.
+            Use a seeded internal account to access the reviewer console.
           </div>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div>
@@ -68,9 +68,9 @@ export default function LoginPage() {
           </form>
           <div className="mt-5 space-y-2 text-sm text-ink/62">
             <p>
-              New business workspace?{" "}
-              <Link className="font-semibold text-ember" href="/service-provider-onboarding">
-                Start onboarding
+              Want to explore the customer product?{" "}
+              <Link className="font-semibold text-ember" href="/studio">
+                Open the design studio
               </Link>
             </p>
           </div>

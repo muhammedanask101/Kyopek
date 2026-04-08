@@ -45,10 +45,6 @@ export async function loginRequest(payload) {
   return apiRequest("/api/auth/login", { method: "POST", body: payload });
 }
 
-export async function signupRequest(payload) {
-  return apiRequest("/api/auth/signup", { method: "POST", body: payload });
-}
-
 export async function logoutRequest(token) {
   return apiRequest("/api/auth/logout", { method: "POST", token });
 }

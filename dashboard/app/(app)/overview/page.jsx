@@ -2,123 +2,84 @@
 
 import { useQuery } from "@tanstack/react-query";
 
-import { InlineNotice, LoadingBlock, MetricBarChart, MiniStat, PageHeader, Panel, StatCard, StatusBadge, TrendChart } from "@/components/ui";
+import { InlineNotice, LoadingBlock, MiniStat, PageHeader, Panel, StatCard, StatusBadge } from "@/components/ui";
 import { apiRequest } from "@/lib/api";
 import { useAuthStore } from "@/lib/auth-store";
 
 export default function OverviewPage() {
-  const { accessToken, user } = useAuthStore();
-  const isSuperadmin = user?.role === "superadmin";
+  const token = useAuthStore((state) => state.accessToken);
 
-  const overviewQuery = useQuery({
-    queryKey: ["overview", isSuperadmin, user?.business_id],
-    queryFn: () => apiRequest(isSuperadmin ? "/api/admin/overview" : "/api/business/me", { token: accessToken }),
-    enabled: !!accessToken && !!user
+  const projectsQuery = useQuery({
+    queryKey: ["v2-overview-projects", token],
+    queryFn: () => apiRequest("/api/v2/reviewer/projects", { token }),
+    enabled: !!token
   });
 
-  const analyticsQuery = useQuery({
-    queryKey: ["overview-analytics", isSuperadmin, user?.business_id],
-    queryFn: () => apiRequest(isSuperadmin ? "/api/admin/analytics" : "/api/business/performance", { token: accessToken }),
-    enabled: !!accessToken && !!user
-  });
+  const projects = projectsQuery.data || [];
+  const approved = projects.filter((row) => row.reviewer_status === "approved").length;
+  const awaitingClient = projects.filter((row) => row.handoff_status === "awaiting_client").length;
+  const matched = projects.filter((row) => row.handoff_status === "matched").length;
+  const blocked = projects.filter((row) => (row.pending_items || []).length > 0).length;
 
-  const usageQuery = useQuery({
-    queryKey: ["overview-usage", isSuperadmin, user?.business_id],
-    queryFn: () => apiRequest(isSuperadmin ? "/api/admin/usage" : "/api/business/settings", { token: accessToken }),
-    enabled: !!accessToken && !!user
-  });
-
-  const workspaceQuery = useQuery({
-    queryKey: ["overview-workspace", user?.business_id],
-    queryFn: () => apiRequest("/api/business/workspace/summary", { token: accessToken }),
-    enabled: !!accessToken && !!user && !isSuperadmin
-  });
-
-  const overview = overviewQuery.data || {};
-  const analytics = analyticsQuery.data || {};
-  const usage = usageQuery.data || {};
-  const workspace = workspaceQuery.data || {};
-  const businessSummary = overview.summary || {};
-  const metrics = analytics.metrics || {};
-  const workflowHealth = businessSummary.workflow_health || {};
-  const agreementStates = Object.entries((isSuperadmin ? overview.agreement_status_breakdown : workflowHealth.state_breakdown) || {}).map(([name, count]) => ({
-    name,
-    count
-  }));
-  const trendData = analytics.agreement_trends || [];
-  const insightRows = analytics.insights || [];
+  const groupedByStatus = Array.from(
+    projects.reduce((acc, row) => {
+      acc.set(row.status, (acc.get(row.status) || 0) + 1);
+      return acc;
+    }, new Map())
+  );
 
   return (
     <>
       <PageHeader
-        eyebrow={isSuperadmin ? "Superadmin overview" : "Workspace overview"}
-        title={isSuperadmin ? "Agreement execution across every tenant" : overview.name || "Service provider workspace"}
-        description={
-          isSuperadmin
-            ? "See which businesses are active, where agreements are stalling, and how signing throughput is moving across the platform."
-            : "Track client conversations, provider approvals, manual overrides, and agreement execution without leaving the live runtime data."
-        }
+        eyebrow="Platform Pulse"
+        title="Design-to-build runtime health"
+        description="See how many projects are still being shaped, how many packages cleared review, and where client or contractor handoff is getting stuck."
       />
+      {projectsQuery.isLoading ? <LoadingBlock label="Loading platform pulse..." /> : null}
+      {projectsQuery.error ? <InlineNotice tone="error">{projectsQuery.error.message}</InlineNotice> : null}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={isSuperadmin ? "Businesses" : "Total agreements"} value={isSuperadmin ? overview.businesses || 0 : metrics.total_agreements || businessSummary.agreement_count || 0} hint={isSuperadmin ? `${overview.active_businesses || 0} currently active` : `${businessSummary.active_agreements || 0} still open`} tone="accent" />
-        <StatCard label={isSuperadmin ? "Signed agreements" : "Signed"} value={isSuperadmin ? overview.signed_agreements || 0 : businessSummary.signed_agreements || 0} hint="Fully completed workflow outcomes" />
-        <StatCard label={isSuperadmin ? "Service providers" : "Manual override"} value={isSuperadmin ? overview.service_providers || 0 : workspace.manual_override_total || 0} hint={isSuperadmin ? "Distinct provider phones participating in agreements" : "Conversations held by operators"} tone="warm" />
-        <StatCard label={isSuperadmin ? "Recent activity" : "Pending approvals"} value={isSuperadmin ? overview.recent_activity_count || 0 : workspace.pending_provider_reviews || 0} hint={isSuperadmin ? "Tracked runtime events" : "Need operator decision"} />
+        <StatCard label="Active projects" value={projects.length} hint="Current reviewer-visible pipeline" tone="accent" />
+        <StatCard label="Reviewer approved" value={approved} hint="Ready for explicit client go-ahead" />
+        <StatCard label="Awaiting client" value={awaitingClient} hint="Approved packages pending client approval" tone="warm" />
+        <StatCard label="Matched" value={matched} hint="Client signed and contractor accepted" />
       </div>
-      {overviewQuery.isLoading || analyticsQuery.isLoading || usageQuery.isLoading || workspaceQuery.isLoading ? <LoadingBlock label="Loading overview..." /> : null}
-      {overviewQuery.error ? <InlineNotice tone="error">{overviewQuery.error.message}</InlineNotice> : null}
-      {analyticsQuery.error ? <InlineNotice tone="error">{analyticsQuery.error.message}</InlineNotice> : null}
-      {usageQuery.error ? <InlineNotice tone="error">{usageQuery.error.message}</InlineNotice> : null}
-      {workspaceQuery.error ? <InlineNotice tone="error">{workspaceQuery.error.message}</InlineNotice> : null}
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <Panel title="Agreement movement" subtitle="Daily agreement creation and signed outcomes from the live analytics pipeline.">
-          <TrendChart data={trendData} />
-        </Panel>
-        <Panel title="Workflow state mix" subtitle="Where agreements currently sit inside the workflow engine.">
-          <MetricBarChart data={agreementStates} xKey="name" barKey="count" color="#243855" />
-        </Panel>
-      </div>
-      <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
-        <Panel title="Current posture" subtitle="Fast read on the most relevant execution signals.">
+      <div className="grid gap-6 xl:grid-cols-[0.92fr_1.08fr]">
+        <Panel title="Current posture" subtitle="Fast read on the most useful operational signals.">
           <div className="grid gap-3 md:grid-cols-2">
-            {(isSuperadmin
-              ? [
-                  ["Active businesses", overview.active_businesses || 0],
-                  ["Recent activity", overview.recent_activity_count || 0],
-                  ["Messages", usage.messages || 0],
-                  ["Agreements", usage.agreements || 0]
-                ]
-              : [
-                  ["Active clients", workspace.clients_total || 0],
-                  ["Manual override", workspace.manual_override_total || 0],
-                  ["Pending approvals", workspace.pending_provider_reviews || 0],
-                  ["WhatsApp number", overview.whatsapp_number || "-"]
-                ]
-            ).map(([label, value]) => (
-              <MiniStat key={label} label={label} value={value} />
-            ))}
+            <MiniStat label="Checklist blocked" value={blocked} />
+            <MiniStat label="In review" value={projects.filter((row) => row.reviewer_status === "pending").length} />
+            <MiniStat label="Client approved" value={projects.filter((row) => row.client_approval_status === "approved").length} />
+            <MiniStat label="Countered" value={projects.filter((row) => row.handoff_status === "contractor_countered").length} />
           </div>
         </Panel>
-        <Panel title="State detail" subtitle="Agreement distribution by current workflow state.">
+        <Panel title="Status mix" subtitle="Where projects currently sit in the runtime.">
           <div className="flex flex-wrap gap-3">
-            {agreementStates.map((row) => (
-              <div key={row.name} className="min-w-[170px] rounded-[22px] border border-white/80 bg-sand/60 px-4 py-4">
-                <StatusBadge value={row.name} />
-                <div className="mt-3 text-3xl font-semibold text-ink">{row.count}</div>
+            {groupedByStatus.map(([status, count]) => (
+              <div key={status} className="min-w-[170px] rounded-[22px] border border-white/80 bg-sand/60 px-4 py-4">
+                <StatusBadge value={status} />
+                <div className="mt-3 text-3xl font-semibold text-ink">{count}</div>
               </div>
             ))}
-            {!agreementStates.length ? <InlineNotice>No active workflow states yet.</InlineNotice> : null}
+            {!groupedByStatus.length ? <InlineNotice>No projects have entered the reviewer runtime yet.</InlineNotice> : null}
           </div>
         </Panel>
       </div>
-      <Panel title="Operational insights" subtitle="Generated signals and observations based on recent agreement activity.">
-        <div className="grid gap-3">
-          {insightRows.map((item, index) => (
-            <div key={`${item.message || "insight"}-${index}`} className="rounded-[22px] border border-white/80 bg-sand/55 px-4 py-4 text-sm leading-6 text-ink/75">
-              {item.message || JSON.stringify(item)}
-            </div>
-          ))}
-          {!insightRows.length ? <InlineNotice>No generated insights yet.</InlineNotice> : null}
+      <Panel title="Attention points" subtitle="Projects with the most obvious blockers in the current deterministic review gate.">
+        <div className="space-y-3">
+          {projects
+            .filter((row) => (row.pending_items || []).length)
+            .slice(0, 8)
+            .map((row) => (
+              <div key={row.project_id} className="rounded-[22px] border border-white/80 bg-white/78 px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="font-semibold text-ink">{row.title}</div>
+                  <StatusBadge value={row.reviewer_status} />
+                </div>
+                <div className="mt-2 text-sm text-ink/60">{row.location}</div>
+                <div className="mt-2 text-sm leading-6 text-ink/68">{row.pending_items[0]}</div>
+              </div>
+            ))}
+          {!projects.some((row) => (row.pending_items || []).length) ? <InlineNotice tone="success">No deterministic review blockers are currently flagged.</InlineNotice> : null}
         </div>
       </Panel>
     </>

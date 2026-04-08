@@ -1,9 +1,6 @@
 fastapi
 uvicorn
 pydantic
-python-multipart
 pymongo
-itsdangerous
 slowapi
-python-dotenv
 bcrypt

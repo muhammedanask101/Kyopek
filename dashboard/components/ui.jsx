@@ -146,7 +146,7 @@ export function DataTable({ columns, rows, emptyTitle = "No records yet.", empty
           </thead>
           <tbody className="bg-white/80">
             {rows.map((row, index) => (
-              <tr key={row.id || row.business_id || row.agreement_id || index} className="border-t border-ink/6 align-top last:border-b-0">
+              <tr key={row.id || row.project_id || row.offer_id || row.user_id || index} className="border-t border-ink/6 align-top last:border-b-0">
                 {columns.map((column) => (
                   <td key={column.key} className="px-4 py-4 text-ink/82">
                     {column.render ? column.render(row) : row[column.key]}
@@ -161,7 +161,7 @@ export function DataTable({ columns, rows, emptyTitle = "No records yet.", empty
   );
 }
 
-export function TrendChart({ data, lines = [{ key: "agreements", color: "#b76a3a" }, { key: "signed", color: "#1d4f46" }] }) {
+export function TrendChart({ data, lines = [{ key: "projects", color: "#b76a3a" }, { key: "matched", color: "#1d4f46" }] }) {
   if (!data?.length) {
     return <EmptyChart label="No trend data yet." />;
   }
@@ -205,9 +205,9 @@ export function StatusBadge({ value }) {
   const normalized = String(value || "unknown").toLowerCase();
   const label =
     normalized === "pending_contractor"
-      ? "pending provider"
+      ? "awaiting contractor"
       : normalized === "contractor_approved"
-        ? "provider approved"
+        ? "contractor approved"
         : normalized.replaceAll("_", " ");
   const palette =
     normalized === "signed"

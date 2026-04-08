@@ -15,13 +15,8 @@ from app.core.settings import get_settings
 from app.db.database import init_db
 from app.db.mongo import get_mongo_database
 from app.routes.api_auth import router as api_auth_router
-from app.routes.contracts import router as contracts_router
-from app.routes.api_dashboard import router as api_dashboard_router
-from app.routes.api_subscription import router as api_subscription_router
-from app.routes.onboarding import router as onboarding_router
-from app.routes.whatsapp import router as whatsapp_router
+from app.routes.api_v2 import router as api_v2_router
 from app.services.auth import seed_auth_entities
-from app.services.intelligence.automation import AutomationScheduler
 
 
 settings = get_settings()
@@ -36,19 +31,17 @@ def _safe_log_line(text: str) -> None:
 async def lifespan(app: FastAPI):
     app.state.mongo_db = get_mongo_database()
     app.state.settings = settings
-    app.state.automation_scheduler = AutomationScheduler(interval_seconds=settings.automation_interval_seconds)
     seed_auth_entities()
-    await app.state.automation_scheduler.start()
     try:
         yield
     finally:
-        await app.state.automation_scheduler.stop()
+        return
 
 
 app = FastAPI(
-    title="WhatsApp Conversational Commerce Agent",
-    version="3.0.0",
-    description="Agentic conversational commerce backend for WhatsApp.",
+    title="Vibe Architecture Platform",
+    version="4.0.0",
+    description="Agentic architecture and home-design platform runtime with project workspaces, reviewer flows, and contractor handoff.",
     lifespan=lifespan,
 )
 
@@ -92,14 +85,15 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error."})
 
 
-app.include_router(onboarding_router)
-app.include_router(whatsapp_router)
 app.include_router(api_auth_router)
-app.include_router(contracts_router)
-app.include_router(api_dashboard_router)
-app.include_router(api_subscription_router)
+app.include_router(api_v2_router)
 
 
 @app.get("/health")
 def healthcheck() -> dict:
-    return {"status": "ok", "environment": settings.environment, "debug_mode": settings.debug_mode}
+    return {
+        "status": "ok",
+        "environment": settings.environment,
+        "debug_mode": settings.debug_mode,
+        "runtime": "v2",
+    }
