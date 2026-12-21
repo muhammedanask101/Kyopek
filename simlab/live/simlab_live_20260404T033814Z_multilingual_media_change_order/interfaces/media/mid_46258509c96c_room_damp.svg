@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220">
-  <rect width="320" height="220" fill="#e7e0d4"/>
-  <rect x="30" y="28" width="260" height="164" rx="8" fill="#cfc6b5" stroke="#8f8572" stroke-width="3"/>
-  <path d="M60 70 C90 48, 130 46, 170 68 S250 102, 260 140" fill="none" stroke="#567381" stroke-width="10" stroke-linecap="round"/>
-  <path d="M145 36 L152 76 L165 58 L177 110" fill="none" stroke="#6a5742" stroke-width="4"/>
-  <text x="36" y="206" font-size="18" fill="#4d4338">SimLab damp wall sample</text>
-</svg>
